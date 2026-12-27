@@ -299,6 +299,8 @@ self.addEventListener('activate', function(e){
             APP_BUILD="Build 2026-12-18 v3.3 (offline)",
             APP_VERSION="3.3.0",
             READ_ONLY=bool(app.config.get("PORTAL_READONLY")),
+            PORTAL_ONLINE=str(app.config.get("SQLALCHEMY_DATABASE_URI","")).startswith("postgresql"),
+            ONLINE_URL=os.environ.get("PORTAL_ONLINE_URL","https://ajose-health.onrender.com/portal/"),
             PARKED_COUNT=_parked_count(),
             RX_PENDING_COUNT=_rx_pending_count())
     def _rx_pending_count():

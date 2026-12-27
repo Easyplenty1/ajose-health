@@ -15,6 +15,20 @@
     <p class="login-tagline">TRUSTED HERBAL CARE FOR TOTAL WELLNESS</p>
     <div class="login-divider"></div>
 
+    <div style="text-align:center;margin:2px 0 12px">
+      {% if PORTAL_ONLINE %}
+        <span style="display:inline-block;background:#EAF6EF;color:#15804A;border-radius:20px;padding:5px 14px;font-size:12px;font-weight:700">🌐 Online clinic (shared across your devices)</span>
+      {% else %}
+        <span style="display:inline-block;background:#F3F4F6;color:#374151;border-radius:20px;padding:5px 14px;font-size:12px;font-weight:700">💻 Offline (this computer)</span>
+        <div style="margin-top:9px">
+          <a href="{{ ONLINE_URL }}" target="_blank" rel="noopener"
+             style="display:inline-block;background:#15804A;color:#fff;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:700;text-decoration:none">
+             Go to Online Clinic</a>
+          <div style="font-size:11px;color:#888;margin-top:5px">Opens the shared clinic online (needs internet)</div>
+        </div>
+      {% endif %}
+    </div>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <ul class="flash-list">
