@@ -40,6 +40,10 @@ def create_app():
         # (SQLite) and on the host (Postgres) with no other change.
         if _db_url.startswith("postgres://"):
             _db_url = "postgresql://" + _db_url[len("postgres://"):]
+        # Force the psycopg2 driver (the one this app ships). Newer SQLAlchemy
+        # otherwise tries psycopg (v3), which isn't installed.
+        if _db_url.startswith("postgresql://"):
+            _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://"):]
         app.config["SQLALCHEMY_DATABASE_URI"] = _db_url
     else:
         app.config["SQLALCHEMY_DATABASE_URI"] = (
