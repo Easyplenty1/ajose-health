@@ -117,15 +117,42 @@ def _fetch_blocklist(timeout=8):
         return r.read().decode("utf-8", "ignore")
 
 
+def _device_label(app):
+    """A readable name for this device in the Code Maker list."""
+    try:
+        from .utils import get_setting
+        clinic = get_setting("clinic_name", "") or "AJOSE"
+    except Exception:
+        clinic = "AJOSE"
+    uri = str(app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+    kind = "online" if uri.startswith("postgresql") else "pc"
+    return f"{clinic} ({kind})", kind
+
+
 def refresh_block_state(app):
-    """Fetch the list and update the sticky flag. If the list can't be reached,
-    the last known state is kept (so a blocked device stays blocked offline, and
-    a working device is never blocked just because GitHub was unreachable)."""
+    """Report this device to the central list and update the sticky blocked flag.
+
+    Primary path: the Google cloud script (op 'status'), which also records the
+    device so it shows up in the Code Maker. Fallback: the GitHub blocked list.
+    If nothing can be reached, the last known state is kept (a blocked device
+    stays blocked offline; a working device is never blocked just by a hiccup)."""
+    mine = clean(device_id(app))
+    name, kind = _device_label(app)
+    # 1) Cloud script: check in + get blocked state in one call.
+    try:
+        from .cloud import cloud_configured, _cloud_post
+        if cloud_configured():
+            j = _cloud_post("status", {"id": show(mine), "name": name, "kind": kind}, timeout=15)
+            if j.get("ok"):
+                _set_flag(app, bool(j.get("blocked")))
+                return
+    except Exception:
+        pass
+    # 2) Fallback: the public GitHub blocked list.
     try:
         text = _fetch_blocklist()
     except Exception:
         return  # keep last known state
-    mine = clean(device_id(app))
     blocked = False
     for line in text.splitlines():
         line = line.strip()
