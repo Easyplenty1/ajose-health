@@ -20,9 +20,13 @@ bp = Blueprint("portal_cloud", __name__)
 
 # Baked in so every PC auto connects with no pasting. The admin can still change
 # these on the Cloud sync page; a saved value there wins over these defaults.
-DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbyZ5Qrg33Lwdq7slpiiPQP5KSLO8i5NHJvvawpgbZ_xYjrNyLJw78vejJQlRe6M_ESb/exec"
-DEFAULT_CLOUD_SECRET = "ajose2026"
-DEFAULT_CLOUD_ON = True
+# Online (Render) has no saved cloud_config.json (its disk is wiped on restart),
+# so it reads the link and secret from environment variables when set. On the PC
+# the admin can still change these on the Cloud page; a saved value wins.
+DEFAULT_CLOUD_URL = os.environ.get("PORTAL_CLOUD_URL",
+    "https://script.google.com/macros/s/AKfycbyZ5Qrg33Lwdq7slpiiPQP5KSLO8i5NHJvvawpgbZ_xYjrNyLJw78vejJQlRe6M_ESb/exec")
+DEFAULT_CLOUD_SECRET = os.environ.get("PORTAL_CLOUD_SECRET", "ajose2026")
+DEFAULT_CLOUD_ON = str(os.environ.get("PORTAL_CLOUD_ON", "1")).lower() not in ("0", "false", "no")
 
 # cloud table name -> model. The cloud calls the staff table "users".
 CLOUD_MODELS = [
