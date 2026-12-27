@@ -165,16 +165,45 @@ def refresh_block_state(app):
     _set_flag(app, blocked)
 
 
+# AJOSE emblem colour combination: gold, blue, green, white, red.
+LOGO_COLORS = ["#F2C200", "#1558A0", "#15804A", "#FFFFFF", "#D84B2A"]
+
+
+def _letter_spans(text):
+    """Each letter as its own span: its own swing, staggered, in a logo colour."""
+    out = []
+    i = 0
+    for ch in text:
+        if ch == "\n":
+            out.append("<br>")
+            continue
+        if ch == " ":
+            out.append("<span class='sp'>&nbsp;</span>")
+            continue
+        col = LOGO_COLORS[i % len(LOGO_COLORS)]
+        delay = (i % 12) * 0.09
+        out.append(f"<span style='color:{col};animation-delay:{delay:.2f}s'>{ch}</span>")
+        i += 1
+    return "".join(out)
+
+
 def message_page():
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<title>AJOSE Health</title></head>"
-        "<body style='margin:0;min-height:100vh;display:flex;align-items:center;"
-        "justify-content:center;background:#0f3d24;color:#fff;"
-        "font-family:Segoe UI,Arial,sans-serif;text-align:center'>"
-        "<div style='padding:28px'>"
-        "<div style='font-size:26px;font-weight:800;letter-spacing:1px'>"
-        + BLOCK_MESSAGE +
-        "</div></div></body></html>"
+        "<title>AJOSE Health</title><style>"
+        "html,body{margin:0;height:100%;overflow:hidden}"
+        "body{display:flex;align-items:center;justify-content:center;"
+        "font-family:Segoe UI,Arial,sans-serif;"
+        "background:radial-gradient(circle at 50% 38%,#0c3b6e,#08261c)}"
+        ".msg{text-align:center;font-weight:800;font-size:7.5vw;line-height:1.5;"
+        "letter-spacing:1px;white-space:nowrap}"
+        ".msg span{display:inline-block;animation:sw 1.8s ease-in-out infinite;"
+        "text-shadow:0 2px 12px rgba(0,0,0,.55)}"
+        ".msg .sp{display:inline-block;width:.35em}"
+        "@keyframes sw{0%,100%{transform:rotate(-12deg) translateY(0)}"
+        "50%{transform:rotate(12deg) translateY(-6px)}}"
+        "</style></head><body>"
+        "<div class='msg'>" + _letter_spans("AJOSE HEALTH\nNEED UPDATE") + "</div>"
+        "</body></html>"
     )
