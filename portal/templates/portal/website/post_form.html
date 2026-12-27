@@ -1,0 +1,27 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .pf{max-width:680px}
+  .pf label{display:block;color:#1c7a4a;font-weight:700;margin:14px 0 6px}
+  .pf input,.pf textarea{width:100%;padding:12px;border-radius:10px;border:0;font-size:.98rem}
+  .pf textarea{min-height:180px;line-height:1.5}
+  .pf .row{display:flex;align-items:center;gap:10px;margin:16px 0}
+  .pf button{background:#1c7a4a;color:#1c2420;border:0;padding:12px 26px;border-radius:999px;font-weight:800;cursor:pointer}
+  .pf a.back{color:#17271d;text-decoration:none}
+</style>
+<div class="pf">
+  <p><a class="back" href="{{ url_for('website_admin.posts') }}">← Back to posts</a></p>
+  <h2 style="color:var(--gold)">{{ 'Edit post' if post else 'New post' }}</h2>
+  <form method="post">
+    <label>Title</label>
+    <input name="title" required value="{{ post.title if post else '' }}" placeholder="e.g. New stock of Moringa capsules in!">
+    <label>Message</label>
+    <textarea name="body" required placeholder="Write your update for visitors…">{{ post.body if post else '' }}</textarea>
+    <div class="row">
+      <input type="checkbox" name="published" value="yes" id="pub" {{ 'checked' if (post.published if post else True) }}>
+      <label for="pub" style="margin:0;color:#17271d;font-weight:400">Publish to the website now (uncheck to save as draft)</label>
+    </div>
+    <button type="submit">{{ 'Save changes' if post else 'Publish post' }}</button>
+  </form>
+</div>
+{% endblock %}

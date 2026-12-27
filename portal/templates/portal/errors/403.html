@@ -1,0 +1,9 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<div class="form-card" style="text-align:center">
+  <h2 style="color:var(--danger);font-size:48px;margin:0">403</h2>
+  <p style="color:var(--gold);font-size:18px">Access denied</p>
+  <p class="muted">Your role does not have permission for this page.</p>
+  <a class="btn btn-primary" href="{{ url_for('portal_main.index') }}">← Back to my home</a>
+</div>
+{% endblock %}

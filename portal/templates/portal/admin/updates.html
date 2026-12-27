@@ -1,0 +1,47 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<h1 class="page-title">⬆️ Software Updates</h1>
+
+<div class="form-card" style="max-width:720px">
+  <p style="margin:0 0 10px">Installed version: <b>{{ current }}</b> ({{ APP_BUILD }})</p>
+
+  <form method="post" style="margin-bottom:14px">
+    <input type="hidden" name="action" value="save_url">
+    <label style="font-weight:700;display:block;margin-bottom:4px">Update check URL</label>
+    <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:6px">
+      A link to a small JSON file you host, e.g.
+      <code>{"version":"3.3.0","url":"https://…/AJOSE_Staff_Portal_Setup.exe","notes":"what changed"}</code>.
+      Leave blank if you update manually.
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="url" name="update_url" value="{{ update_url }}" placeholder="https://example.com/ajose/latest.json"
+             class="grow" style="padding:8px;border-radius:8px;border:1px solid var(--navy-line);min-width:260px">
+      <button class="btn btn-secondary">Save URL</button>
+    </div>
+  </form>
+
+  <form method="post">
+    <input type="hidden" name="action" value="check">
+    <button class="btn btn-primary">🔄 Check for updates now</button>
+  </form>
+
+  {% if result %}
+    <div style="margin-top:14px">
+    {% if result.error %}
+      <div style="background:#FDEDED;border:1px solid #F3C0C0;color:#9A2020;border-radius:8px;padding:10px 12px">{{ result.error }}</div>
+    {% elif result.newer %}
+      <div style="background:#EAF6EF;border:1px solid #BfE3CD;color:#15804a;border-radius:8px;padding:12px">
+        <b>Update available: version {{ result.latest }}</b> (you have {{ current }}).
+        {% if result.notes %}<div style="margin:6px 0;color:#333">{{ result.notes }}</div>{% endif %}
+        {% if result.url %}<a class="btn btn-primary" style="margin-top:6px" href="{{ result.url }}">⬇ Download the new Setup</a>
+        <div style="font-size:.82rem;color:var(--text-muted);margin-top:6px">Download it, then run the Setup on this PC. It stops the old server, keeps your data, and restarts.</div>{% endif %}
+      </div>
+    {% else %}
+      <div style="background:#EAF6EF;border:1px solid #BfE3CD;color:#15804a;border-radius:8px;padding:10px 12px">
+        You are on the latest version ({{ current }}).
+      </div>
+    {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

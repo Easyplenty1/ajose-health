@@ -1,0 +1,153 @@
+{% extends "portal/base.html" %}
+{% block title %}POS, {{ APP_NAME }}{% endblock %}
+{% block head_extra %}
+<style>
+  .pos-wrap { max-width:1200px; margin:0 auto; }
+
+  /* Big primary "New Sale" + quick action tiles */
+  .pos-actions { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:14px; margin-bottom:16px; }
+  @media (max-width:820px){ .pos-actions{ grid-template-columns:1fr 1fr; } .pos-actions .newsale{ grid-column:1/3; } }
+  .pos-act { display:flex; flex-direction:column; align-items:center; justify-content:center;
+             text-decoration:none; border-radius:16px; padding:22px 14px; color:#fff;
+             font-weight:800; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,.12);
+             transition:transform .08s ease, box-shadow .08s ease; min-height:120px; }
+  .pos-act:active { transform:scale(.98); }
+  .pos-act .ic { font-size:2.1rem; line-height:1; margin-bottom:8px; }
+  .pos-act .tx { font-size:1.02rem; }
+  .pos-act .sub { font-size:.74rem; font-weight:600; opacity:.9; margin-top:2px; }
+  .newsale { background:linear-gradient(135deg,#1aa05c,#0f5c36); min-height:120px; }
+  .newsale .ic { font-size:2.6rem; }
+  .newsale .tx { font-size:1.35rem; }
+  .act-queue { background:linear-gradient(135deg,#2a86d6,#1559a8); }
+  .act-sales { background:linear-gradient(135deg,#e0a93b,#b8860b); }
+  .act-chat  { background:linear-gradient(135deg,#17b3a6,#0c7d73); }
+  .badge-n { background:rgba(255,255,255,.28); border-radius:999px; padding:1px 9px; font-size:.78rem; margin-top:4px; }
+
+  /* Colourful stat cards */
+  .pos-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  @media (max-width:820px){ .pos-stats{ grid-template-columns:1fr 1fr; } }
+  .stat { border-radius:14px; padding:14px 16px; color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.10); }
+  .stat .v { font-size:1.7rem; font-weight:900; line-height:1.1; }
+  .stat .l { font-size:.72rem; font-weight:700; letter-spacing:.5px; text-transform:uppercase; opacity:.95; margin-top:4px; }
+  .s-green { background:linear-gradient(135deg,#1aa05c,#127a44); }
+  .s-teal  { background:linear-gradient(135deg,#17b3a6,#0c7d73); }
+  .s-blue  { background:linear-gradient(135deg,#2a86d6,#1559a8); }
+  .s-amber { background:linear-gradient(135deg,#e0a93b,#b8860b); }
+
+  /* 7-day performance bars */
+  .perf { background:#fff; border:1px solid var(--navy-line); border-radius:14px; padding:14px 16px; margin-bottom:16px; }
+  .perf h3 { margin:0 0 10px; color:#15804a; font-size:1rem; }
+  .perf .wk { color:var(--text-muted); font-size:.82rem; font-weight:600; }
+  .bars { display:flex; align-items:flex-end; gap:10px; height:120px; margin-top:8px; }
+  .bar-col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .bar { width:70%; max-width:42px; background:linear-gradient(180deg,#2fbf79,#15804a); border-radius:6px 6px 0 0; min-height:3px; }
+  .bar.today { background:linear-gradient(180deg,#e0a93b,#b8860b); }
+  .bar-lbl { font-size:.72rem; color:var(--text-muted); margin-top:5px; }
+  .bar-val { font-size:.66rem; color:#15804a; font-weight:700; margin-bottom:3px; height:1em; }
+
+  .pos-card { background:#fff; border:1px solid var(--navy-line); border-radius:14px; margin-bottom:16px; overflow:hidden; }
+  .pos-card > summary, .pos-card .hd { list-style:none; cursor:pointer; padding:12px 16px; font-weight:800;
+      color:#15804a; display:flex; justify-content:space-between; align-items:center; background:#f1f8f3; }
+  .pos-card > summary::-webkit-details-marker { display:none; }
+  .pos-card table { width:100%; border-collapse:collapse; }
+  .pos-card th { text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.5px; color:#17271d;
+      background:#eef5f0; padding:9px 12px; border-bottom:1px solid var(--navy-line); }
+  .pos-card td { padding:9px 12px; border-bottom:1px solid #eef3f0; color:#17271d; }
+  .pos-card th.r,.pos-card td.r{ text-align:right; } .pos-card th.c,.pos-card td.c{ text-align:center; }
+</style>
+{% endblock %}
+{% block home_banner %}{% include "portal/_home_offline_banner.html" %}{% endblock %}
+{% block content %}
+<div class="pos-wrap">
+
+  <!-- FAST SELLING -->
+  <div class="pos-actions">
+    <a class="pos-act newsale" href="{{ url_for('portal_pos.cart') }}">
+      <div class="ic">🛒</div><div class="tx">New Sale</div>
+      <div class="sub">Walk-in pharmacy sale</div>
+    </a>
+    <a class="pos-act act-queue" href="{{ url_for('portal_pos.queue') }}">
+      <div class="ic">🧾</div><div class="tx">Billing Queue</div>
+      <div class="badge-n">{{ waiting }} waiting</div>
+    </a>
+    <a class="pos-act act-sales" href="{{ url_for('portal_pos.my_sales') }}">
+      <div class="ic">📜</div><div class="tx">My Sales</div>
+      <div class="sub">Receipts &amp; returns</div>
+    </a>
+    <a class="pos-act act-chat" href="{{ url_for('portal_messages.chat') }}">
+      <div class="ic">💬</div><div class="tx">Staff Chat</div>
+    </a>
+  </div>
+
+  <!-- TODAY'S PERFORMANCE -->
+  <div class="pos-stats">
+    <div class="stat s-green"><div class="v">{{ n_sales }}</div><div class="l">Sales today</div></div>
+    <div class="stat s-teal"><div class="v">{{ revenue| portal_money }}</div><div class="l">Revenue today</div></div>
+    <div class="stat s-blue"><div class="v">{{ week_revenue| portal_money }}</div><div class="l">This week ({{ week_sales }})</div></div>
+    <div class="stat s-amber"><div class="v">{{ sellable_stock|length }}</div><div class="l">Products ready</div></div>
+  </div>
+
+  <div class="perf">
+    <h3>📈 Last 7 days <span class="wk">· {{ week_revenue| portal_money }} from {{ week_sales }} sale(s)</span></h3>
+    <div class="bars">
+      {% for d in series7 %}
+      <div class="bar-col">
+        <div class="bar-val">{% if d.total %}{{ (d.total/1000)|round(1) }}k{% endif %}</div>
+        <div class="bar {% if loop.last %}today{% endif %}" style="height:{{ (d.total / max7 * 100)|round(0) }}%"
+             title="{{ d.label }}: {{ d.total| portal_money }}"></div>
+        <div class="bar-lbl">{{ d.label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if sellable_stock|length == 0 %}
+  <div class="pos-card" style="border-color:#c0392b">
+    <div class="hd" style="background:#fdecea;color:#c0392b">⚠ No products to sell</div>
+    <div style="padding:16px;color:#17271d">
+      The Menu / Products list is empty (out of stock or none added). Ask the admin to restock in <i>Menu / Products</i>.
+      Clinic services are handled by the <b>Nurse Services Bill</b>, not the cashier.
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- PRODUCTS (collapsible, less clutter) -->
+  <details class="pos-card">
+    <summary>📦 Products ready to sell ({{ sellable_stock|length }}) <span style="font-weight:600;color:var(--text-muted);font-size:.8rem">tap to open</span></summary>
+    <table>
+      <thead><tr><th>Name</th><th>Category</th><th class="c">Bottles</th><th class="c">Pieces</th><th class="r">Price (btl)</th></tr></thead>
+      <tbody>
+      {% for s in sellable_stock %}
+        <tr><td>{{ s.name }}</td><td>{{ s.category or '' }}</td>
+          <td class="c">{{ s.bottle_qty or 0 }}</td><td class="c">{{ s.piece_qty or 0 }}</td>
+          <td class="r">{{ s.unit_price| portal_money }}</td></tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center" style="padding:18px;color:var(--text-muted)">No products in stock.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+
+  <!-- RECENT SALES -->
+  <div class="pos-card">
+    <div class="hd">🧾 My recent sales today</div>
+    <table>
+      <thead><tr><th>Time</th><th>Receipt</th><th class="c">Items</th><th>Method</th><th class="r">Total</th></tr></thead>
+      <tbody>
+      {% for s in recent %}
+        <tr>
+          <td>{{ s.created_at| portal_dt }}</td>
+          <td><a href="{{ url_for('portal_pos.receipt', sid=s.id) }}" style="color:#1e6fb0;font-weight:700">{{ s.receipt_no }}</a></td>
+          <td class="c">{{ s.items|length }}</td>
+          <td>{{ s.payment_method }}</td>
+          <td class="r"><b>{{ s.total| portal_money }}</b></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center" style="padding:18px;color:var(--text-muted)">No sales yet today.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

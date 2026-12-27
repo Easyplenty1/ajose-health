@@ -1,0 +1,63 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .tr-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+  .tr-head h2{color:var(--gold);margin:0}
+  .tr-sum{background:linear-gradient(135deg,#174f31,#2f8f5b);color:#fff;border-radius:12px;padding:16px 20px;margin-bottom:18px}
+  .tr-sum b{font-size:1.6rem;color:#ffe9a8}
+  .tr-tabs{margin-bottom:14px}
+  .tr-tabs a{margin-right:12px;font-weight:700;text-decoration:none;color:#17271d}
+  .tr-tabs a.on{color:#1c7a4a;text-decoration:underline}
+  table.tr{width:100%;border-collapse:collapse;font-size:.9rem;background:#ffffff;border-radius:10px;overflow:hidden}
+  table.tr th{background:#f1f8f3;color:#17271d;padding:10px;text-align:left;font-size:.78rem}
+  table.tr td{padding:10px;border-bottom:1px solid #d9e6dd;color:#17271d}
+  .badge{font-size:.72rem;padding:3px 9px;border-radius:999px;font-weight:700}
+  .b-unpaid{background:#c0392b;color:#fff} .b-await{background:#b8860b;color:#1c2420} .b-done{background:#1e7145;color:#fff}
+  .view-link{color:#1e6fb0;font-weight:700;text-decoration:none}
+</style>
+
+<div class="tr-head">
+  <h2>🧪 Lab Test Records</h2>
+</div>
+<div class="tr-sum">
+  <div>Total recorded test payments</div>
+  <b>₦{{ '{:,.2f}'.format(total_paid) }}</b>
+  <span style="margin-left:14px">· {{ counts.results }} results uploaded · {{ counts.unpaid }} unpaid</span>
+</div>
+
+<div class="tr-tabs">
+  <a href="?show=all" class="{{ 'on' if show=='all' }}">All ({{ counts.all }})</a>
+  <a href="?show=results" class="{{ 'on' if show=='results' }}">With results ({{ counts.results }})</a>
+  <a href="?show=paid" class="{{ 'on' if show=='paid' }}">Paid</a>
+  <a href="?show=unpaid" class="{{ 'on' if show=='unpaid' }}">Unpaid ({{ counts.unpaid }})</a>
+</div>
+
+<table class="tr">
+  <thead><tr><th>Date</th><th>Patient</th><th>Test</th><th>Price</th><th>Payment</th><th>Status</th><th>Nurse</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for r in records %}
+    <tr>
+      <td>{{ r.created_at.strftime('%d %b %Y') }}</td>
+      <td>{{ r.patient.full_name }}</td>
+      <td>{{ r.test_name }}</td>
+      <td>₦{{ '{:,.0f}'.format(r.price) }}</td>
+      <td>{% if r.is_paid %}{{ r.payment_method }}{% if r.paid_at %}<br><span style="color:#5e6e63;font-size:.76rem">{{ r.paid_at.strftime('%d %b %H:%M') }}</span>{% endif %}{% else %}{% endif %}</td>
+      <td>
+        {% if r.pdf_filename %}<span class="badge b-done">RESULT</span>
+        {% elif r.is_paid %}<span class="badge b-await">PAID</span>
+        {% else %}<span class="badge b-unpaid">UNPAID</span>{% endif %}
+      </td>
+      <td style="color:#17271d">{{ r.nurse_name or 'n/a' }}</td>
+      <td>
+        {% if r.pdf_filename %}
+          <a class="view-link" href="{{ url_for('portal_clinic.view_test_doc', tid=r.id) }}">📄 View</a>
+          <a class="view-link" href="{{ url_for('portal_admin.test_record_pdf', tid=r.id, dl=1) }}" style="color:#15804a">💾 Download</a>
+        {% else %}<span style="color:#5e6e63"></span>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" style="text-align:center;color:#5e6e63;padding:24px">No test records yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

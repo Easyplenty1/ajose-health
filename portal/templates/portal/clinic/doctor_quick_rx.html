@@ -1,0 +1,112 @@
+{% extends "portal/base.html" %}
+{% block title %}Quick Prescription, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width:900px">
+  <h2 style="color:var(--gold);margin-top:0">⚡ Doctor, Quick Prescription</h2>
+  <p class="muted" style="font-size:13px">
+    Use this when a patient comes straight to you (no vitals queue first).
+    Pick the patient, write the prescription, and the system sends it
+    straight to the nurse Rx queue.
+  </p>
+
+  {% if not selected %}
+    <!-- STEP 1: pick patient -->
+    <form method="get" class="toolbar">
+      <input type="search" name="q" value="{{ q }}"
+             placeholder="Search patient by name, phone, or code…"
+             class="grow" autofocus>
+      <button class="btn btn-primary">🔍 Search</button>
+    </form>
+    {% if q %}
+      <table>
+        <thead><tr>
+          <th>Code</th><th>Name</th><th>Age</th><th>Sex</th><th>Phone</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for p in patients %}
+          <tr>
+            <td>{{ p.patient_code }}</td>
+            <td>
+              {{ p.full_name }}
+              {% if p.has_allergy_alert %}
+                <span style="background:#7F1D1D;color:#FECACA;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;margin-left:4px">⚠ ALLERGY</span>
+              {% endif %}
+            </td>
+            <td>{{ p.computed_age if p.computed_age is not none else '' }}</td>
+            <td>{{ p.sex or '' }}</td>
+            <td>{{ p.phone or '' }}</td>
+            <td>
+              <a class="btn btn-success" style="padding:5px 12px"
+                 href="{{ url_for('portal_clinic.doctor_quick_rx', pid=p.id) }}">Pick →</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted text-center" style="padding:18px">
+            No patients found. Ask the nurse to register the patient first.
+          </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="text-align:center;padding:20px;font-style:italic">
+        Type a name, phone number, or patient code above and press Search.
+      </p>
+    {% endif %}
+  {% else %}
+    <!-- STEP 2: write prescription -->
+    {% if selected.has_allergy_alert %}
+      <div style="background:#7F1D1D;color:#FECACA;padding:12px 16px;border-radius:6px;
+                  margin-bottom:14px;border-left:6px solid #DC2626;font-weight:700">
+        ⚠ ALLERGY ALERT, {{ selected.allergies }}
+      </div>
+    {% endif %}
+
+    <div style="background:var(--navy-card-2);padding:12px 16px;border-radius:6px;margin-bottom:14px">
+      <div style="color:var(--gold);font-size:17px;font-weight:700">
+        {{ selected.full_name }} · {{ selected.patient_code }}
+      </div>
+      <div class="muted" style="font-size:13px;margin-top:2px">
+        {% if selected.computed_age is not none %}{{ selected.computed_age }} yrs · {% endif %}
+        {{ selected.sex or '-' }} · {{ selected.phone or 'no phone' }}
+        {% if selected.blood_group %} · Blood: {{ selected.blood_group }}{% endif %}
+        {% if selected.genotype %} · Genotype: {{ selected.genotype }}{% endif %}
+      </div>
+      {% if selected.chronic_conditions %}
+        <div style="font-size:12px;color:#FEF3C7;margin-top:4px">
+          <b>Chronic:</b> {{ selected.chronic_conditions }}
+        </div>
+      {% endif %}
+      {% if selected.current_medications %}
+        <div style="font-size:12px;color:#FEF3C7;margin-top:2px">
+          <b>Current meds:</b> {{ selected.current_medications }}
+        </div>
+      {% endif %}
+    </div>
+
+    <form method="post">
+      <input type="hidden" name="patient_id" value="{{ selected.id }}">
+      <div class="form-row">
+        <label>Complaint / reason (optional)</label>
+        <input name="complaint" placeholder="e.g. follow-up · refill · phone consult">
+      </div>
+      <div class="form-row">
+        <label>Diagnosis</label>
+        <textarea name="diagnosis" rows="2"></textarea>
+      </div>
+      <div class="form-row">
+        <label>Prescription / Treatment plan *</label>
+        <textarea name="prescription" rows="8" required
+                  placeholder="Drug name · dose · frequency · duration · instructions"></textarea>
+      </div>
+      <div class="form-actions">
+        <a href="{{ url_for('portal_clinic.doctor_quick_rx') }}" class="btn btn-secondary">
+          ← Pick a different patient
+        </a>
+        <button class="btn btn-primary" style="padding:12px 22px;font-size:14px">
+          💊 Send Rx to Nurse →
+        </button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

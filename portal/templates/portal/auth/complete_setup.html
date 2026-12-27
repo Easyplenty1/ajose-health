@@ -1,0 +1,45 @@
+{% extends "portal/base.html" %}
+{% block title %}Finish setting up, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="login-bg" style="margin:-16px">
+  <div class="login-card">
+    <div class="login-emblem">
+      {% if LOGO_URL %}<img src="{{ LOGO_URL }}" alt="Logo">{% else %}✚{% endif %}
+    </div>
+    <h1 class="login-title">Finish setting up</h1>
+    <p class="login-tagline">Add your email and choose your own password. You only do this once.</p>
+    <div class="login-divider"></div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-list">
+          {% for cat, msg in messages %}<li class="flash-{{ cat }}">{{ msg }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" autocomplete="off">
+      <label>Your email (for password reset):</label>
+      <input type="email" name="email" required value="{{ email or '' }}" placeholder="you@example.com">
+
+      <label>New password:</label>
+      <div class="pw-row">
+        <input type="password" name="new" id="np" required>
+        <button type="button" class="pw-toggle" onclick="
+            var e=document.getElementById('np'); e.type = e.type==='password' ? 'text' : 'password';">👁</button>
+      </div>
+
+      <label>Confirm new password:</label>
+      <input type="password" name="confirm" required>
+
+      <button type="submit" class="login-btn">Save and continue</button>
+    </form>
+
+    <div class="login-credit">
+      POWERED BY
+      <b>Engr. Isiaka Adigun. H.</b>
+      <span class="ep">♦ Easyplenty ♦</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

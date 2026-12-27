@@ -1,0 +1,138 @@
+{% extends "portal/base.html" %}
+{% block title %}Services, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1 class="page-title" style="margin:0;flex:1">💉 Services & Treatments</h1>
+  <form method="post" action="{{ url_for('portal_admin.load_default_tests') }}" style="display:inline;margin-right:8px"
+        onsubmit="return confirm('Add the standard diagnostic tests (X-ray, scans, lab tests)? Existing ones are skipped.')">
+    <button class="btn btn-secondary" type="submit">🧪 Load standard tests</button>
+  </form>
+  <a class="btn btn-primary" href="{{ url_for('portal_admin.service_form') }}">+ Add service</a>
+</div>
+
+{% if services %}
+<form method="post" action="{{ url_for('portal_admin.service_bulk_delete') }}"
+      id="bulkForm"
+      onsubmit="return confirm('Delete the selected services?\n\n• Services that have past sale records will be DEACTIVATED instead (to preserve receipt history).\n• Services with no history will be permanently DELETED.\n\nContinue?');">
+
+<!-- Bulk action bar -->
+<div class="card" style="margin-bottom:14px">
+  <div class="card-body" style="padding:10px 14px;display:flex;gap:12px;
+                                 align-items:center;flex-wrap:wrap">
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px">
+      <input type="checkbox" id="selectAll" style="width:auto">
+      <span><b>Select all</b></span>
+    </label>
+    <span id="selCount" class="muted" style="font-size:12px">0 selected</span>
+    <span style="flex:1"></span>
+    <button type="submit" class="btn btn-danger" style="padding:6px 14px"
+            id="bulkBtn" disabled>
+      🗑 Delete selected
+    </button>
+  </div>
+</div>
+
+<table>
+  <thead><tr>
+    <th style="width:30px"></th>
+    <th>Name</th>
+    <th>Category</th>
+    <th class="text-right">Price</th>
+    <th class="text-center">Active</th>
+    <th>Actions</th>
+  </tr></thead>
+  <tbody>
+  {% for s in services %}
+    <tr>
+      <td><input type="checkbox" name="ids" value="{{ s.id }}"
+                 class="row-check" style="width:auto"></td>
+      <td>{{ s.name }}</td>
+      <td>{{ s.category or '' }}</td>
+      <td class="text-right">{{ s.price| portal_money }}</td>
+      <td class="text-center">{{ '✅' if s.active else '❌' }}</td>
+      <td>
+        <a class="btn btn-info" style="padding:4px 8px"
+           href="{{ url_for('portal_admin.service_form', sid=s.id) }}">Edit</a>
+        <button type="button" class="btn btn-warn" style="padding:4px 8px"
+                onclick="document.getElementById('toggle{{ s.id }}').submit();">
+          Toggle
+        </button>
+        <button type="button" class="btn btn-danger" style="padding:4px 8px"
+                onclick="if(confirm('Delete service: {{ s.name|e }}?\n\nIf this service has sale history it will be DEACTIVATED instead.')) document.getElementById('del{{ s.id }}').submit();">
+          🗑
+        </button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+</form>
+
+<!-- Hidden forms for per-row actions (kept outside the bulk form) -->
+{% for s in services %}
+  <form method="post" id="toggle{{ s.id }}"
+        action="{{ url_for('portal_admin.service_toggle', sid=s.id) }}"
+        style="display:none"></form>
+  <form method="post" id="del{{ s.id }}"
+        action="{{ url_for('portal_admin.service_delete', sid=s.id) }}"
+        style="display:none"></form>
+{% endfor %}
+
+<!-- Danger zone: delete all -->
+<div class="card" style="margin-top:24px;border:2px solid #DC2626">
+  <div class="card-title" style="background:#7F1D1D;color:#FECACA">
+    🚨 DANGER ZONE, Delete ALL services
+  </div>
+  <div class="card-body">
+    <p style="font-size:13px;color:#FEF3C7">
+      Removes every service from the catalog. Services that already appear
+      in past receipts will be <b>deactivated</b> (so old receipts still print
+      correctly), services with no history will be <b>fully deleted</b>.
+    </p>
+    <form method="post" action="{{ url_for('portal_admin.service_delete_all') }}"
+          onsubmit="return confirm('Final check: delete all {{ services|length }} services?\n\nServices with sale history will be deactivated rather than fully removed.');">
+      <div class="form-row">
+        <label style="font-size:12px">
+          Type <code style="background:#000;color:#FECACA;padding:1px 5px">DELETE ALL SERVICES</code> to confirm:
+        </label>
+        <input type="text" name="confirm" required autocomplete="off"
+               placeholder="DELETE ALL SERVICES"
+               style="font-family:monospace;letter-spacing:1px">
+      </div>
+      <button class="btn btn-danger" style="padding:10px 20px">
+        🔥 Delete every service
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  const all = document.getElementById('selectAll');
+  const rows = document.querySelectorAll('.row-check');
+  const cnt = document.getElementById('selCount');
+  const btn = document.getElementById('bulkBtn');
+  function refresh(){
+    const n = [...rows].filter(c => c.checked).length;
+    cnt.textContent = n + ' selected';
+    btn.disabled = n === 0;
+    all.checked = n > 0 && n === rows.length;
+  }
+  all.addEventListener('change', () => {
+    rows.forEach(c => c.checked = all.checked);
+    refresh();
+  });
+  rows.forEach(c => c.addEventListener('change', refresh));
+  refresh();
+})();
+</script>
+
+{% else %}
+  <div class="card">
+    <div class="card-body" style="text-align:center;color:#9CA3AF;padding:30px">
+      No services yet. Click <b>+ Add service</b> to create the first one.
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

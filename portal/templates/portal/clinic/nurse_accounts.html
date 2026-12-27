@@ -1,0 +1,101 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<div class="toolbar">
+  <h1 class="page-title" style="margin:0;flex:1">🧾 Nurse Accounts {% if is_admin %}(all nurses){% else %}(mine){% endif %}</h1>
+  <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <input type="hidden" name="period" value="{{ period }}">
+    <label style="font-size:.9rem;color:var(--text-muted)">Date</label>
+    <input type="date" name="date" value="{{ day.isoformat() }}" onchange="this.form.submit()"
+           style="padding:6px 8px;border-radius:8px;border:1px solid var(--navy-line)">
+    <noscript><button class="btn btn-secondary">View</button></noscript>
+  </form>
+</div>
+
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px">
+  <span style="font-size:.85rem;color:var(--text-muted)">Period:</span>
+  {% for p,lbl in [('day','Day'),('week','Week'),('month','Month')] %}
+    <a class="btn {{ 'btn-primary' if period==p else 'btn-secondary' }}" style="padding:5px 12px"
+       href="{{ url_for('portal_clinic.nurse_accounts', period=p, date=day.isoformat()) }}">{{ lbl }}</a>
+  {% endfor %}
+  <span style="flex:1"></span>
+  <span style="font-size:.85rem;color:var(--text-muted)">Export:</span>
+  <a class="btn btn-secondary" style="padding:5px 12px" href="{{ url_for('portal_clinic.nurse_accounts', period=period, date=day.isoformat(), fmt='pdf') }}">PDF</a>
+  <a class="btn btn-secondary" style="padding:5px 12px" href="{{ url_for('portal_clinic.nurse_accounts', period=period, date=day.isoformat(), fmt='docx') }}">Word</a>
+  <a class="btn btn-secondary" style="padding:5px 12px" href="{{ url_for('portal_clinic.nurse_accounts', period=period, date=day.isoformat(), fmt='xlsx') }}">Excel</a>
+  <a class="btn btn-success" style="padding:5px 12px" target="_blank" href="{{ url_for('portal_clinic.nurse_accounts', period=period, date=day.isoformat(), fmt='thermal') }}">🧾 POS print</a>
+</div>
+
+<!-- GRAND TOTALS -->
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+  <div class="form-card" style="flex:1;min-width:180px;text-align:center">
+    <div style="font-size:.8rem;color:var(--text-muted)">New Registrations</div>
+    <div style="font-size:1.4rem;font-weight:800;color:#15804a">{{ totals.reg_n }}</div>
+    <div style="font-size:.95rem">{{ CURRENCY }}{{ '%.2f'|format(totals.reg_amt) }}</div>
+  </div>
+  <div class="form-card" style="flex:1;min-width:180px;text-align:center">
+    <div style="font-size:.8rem;color:var(--text-muted)">Rechecks (New Check)</div>
+    <div style="font-size:1.4rem;font-weight:800;color:#1e6fb0">{{ totals.rec_n }}</div>
+    <div style="font-size:.95rem">{{ CURRENCY }}{{ '%.2f'|format(totals.rec_amt) }}</div>
+  </div>
+  <div class="form-card" style="flex:1;min-width:180px;text-align:center">
+    <div style="font-size:.8rem;color:var(--text-muted)">Tests carried out</div>
+    <div style="font-size:1.4rem;font-weight:800;color:#8a5a00">{{ totals.tests }}</div>
+    <div style="font-size:.8rem;color:var(--text-muted)">reports on file</div>
+  </div>
+  <div class="form-card" style="flex:1;min-width:180px;text-align:center;background:#EAF6EF">
+    <div style="font-size:.8rem;color:var(--text-muted)">Combined total</div>
+    <div style="font-size:1.4rem;font-weight:800;color:#15804a">{{ CURRENCY }}{{ '%.2f'|format(totals.combined) }}</div>
+    <div style="font-size:.8rem;color:var(--text-muted)">{{ totals.reg_n + totals.rec_n }} visits</div>
+  </div>
+</div>
+
+<!-- PER-NURSE BREAKDOWN -->
+<div class="form-card">
+  <h3 class="form-section" style="color:#15804a">Breakdown · {{ label }}</h3>
+  {% if not table %}
+    <p style="color:var(--text-muted)">No registrations, rechecks or tests recorded for this day yet.</p>
+  {% else %}
+  <div style="overflow:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+    <thead>
+      <tr style="background:#EAF6EF;text-align:center">
+        <th style="padding:8px 10px;text-align:left">Nurse</th>
+        <th style="padding:8px 10px">New reg. (no.)</th>
+        <th style="padding:8px 10px">New reg. ({{ CURRENCY }})</th>
+        <th style="padding:8px 10px">Recheck (no.)</th>
+        <th style="padding:8px 10px">Recheck ({{ CURRENCY }})</th>
+        <th style="padding:8px 10px">Tests</th>
+        <th style="padding:8px 10px">Combined ({{ CURRENCY }})</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in table %}
+      <tr style="border-bottom:1px solid #eef3ef;text-align:center">
+        <td style="padding:7px 10px;text-align:left;font-weight:700">{{ r.nurse }}</td>
+        <td style="padding:7px 10px">{{ r.reg_n }}</td>
+        <td style="padding:7px 10px">{{ '%.2f'|format(r.reg_amt) }}</td>
+        <td style="padding:7px 10px">{{ r.rec_n }}</td>
+        <td style="padding:7px 10px">{{ '%.2f'|format(r.rec_amt) }}</td>
+        <td style="padding:7px 10px">{{ r.tests }}</td>
+        <td style="padding:7px 10px;font-weight:800;color:#15804a">{{ '%.2f'|format(r.combined) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if is_admin and table|length > 1 %}
+    <tfoot>
+      <tr style="background:#F6FAF7;text-align:center;font-weight:800">
+        <td style="padding:8px 10px;text-align:left">All nurses</td>
+        <td style="padding:8px 10px">{{ totals.reg_n }}</td>
+        <td style="padding:8px 10px">{{ '%.2f'|format(totals.reg_amt) }}</td>
+        <td style="padding:8px 10px">{{ totals.rec_n }}</td>
+        <td style="padding:8px 10px">{{ '%.2f'|format(totals.rec_amt) }}</td>
+        <td style="padding:8px 10px">{{ totals.tests }}</td>
+        <td style="padding:8px 10px;color:#15804a">{{ '%.2f'|format(totals.combined) }}</td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

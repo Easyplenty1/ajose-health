@@ -1,0 +1,212 @@
+{% extends "portal/base.html" %}
+{% block title %}Consultation, {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include 'portal/_doc_logo.html' %}
+<div class="form-card" style="max-width:1000px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h2 style="color:var(--gold);margin:0">Consultation, Visit #{{ visit.id }}</h2>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span style="background:#15804a;color:#fff;padding:6px 14px;border-radius:999px;font-weight:800;font-size:14px">
+        Amount paid: {{ CURRENCY }}{{ '%.2f'|format(visit.total_paid or 0) }}
+      </span>
+      <a class="btn btn-secondary no-print" target="_blank"
+         href="{{ url_for('portal_clinic.visit_slip', vid=visit.id) }}">🖨 Reprint slip</a>
+    </div>
+  </div>
+
+  <!-- ────── ALLERGY BANNER (impossible to miss) ────── -->
+  {% if visit.patient.has_allergy_alert %}
+    <div style="background:#7F1D1D;color:#FECACA;padding:12px 16px;border-radius:6px;
+                margin-bottom:14px;border-left:6px solid #DC2626;
+                font-weight:700;font-size:15px;letter-spacing:.3px">
+      ⚠ ALLERGY ALERT, {{ visit.patient.allergies }}
+    </div>
+  {% endif %}
+
+  <!-- ────── PATIENT HEADER ────── -->
+  <div style="background:var(--navy-card-2);padding:12px 16px;border-radius:6px;margin-bottom:12px">
+    <div style="color:var(--gold);font-size:17px;font-weight:700">
+      {{ visit.patient.full_name }} · {{ visit.patient.patient_code }}
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:2px">
+      {% if visit.patient.computed_age is not none %}{{ visit.patient.computed_age }} yrs · {% endif %}
+      {{ visit.patient.sex or '-' }} ·
+      {{ visit.patient.marital_status or '' }}{% if visit.patient.marital_status %} · {% endif %}
+      Phone: {{ visit.patient.phone or '-' }}
+      {% if visit.patient.nok_phone %} · NOK: {{ visit.patient.nok_name or '?' }} ({{ visit.patient.nok_phone }}){% endif %}
+    </div>
+    <div class="muted" style="font-size:13px">
+      Visit started: {{ visit.visit_date| portal_dt }}
+      {% if visit.patient.payment_plan %} · Payment: {{ visit.patient.payment_plan }}
+        {% if visit.patient.hmo_name %}({{ visit.patient.hmo_name }} {{ visit.patient.hmo_number or '' }}){% endif %}
+      {% endif %}
+    </div>
+    {% if visit.complaint %}
+      <div style="margin-top:8px;color:#FEF3C7">
+        <b>Complaint:</b> <i>{{ visit.complaint }}</i>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- ────── MEDICAL BACKGROUND ────── -->
+  {% set p = visit.patient %}
+  {% if p.blood_group or p.genotype or p.chronic_conditions or p.current_medications
+        or p.past_surgeries or p.family_history or p.smokes or p.drinks_alcohol %}
+    <div style="background:#1E3A8A;padding:10px 14px;border-radius:6px;margin-bottom:12px;
+                border-left:4px solid var(--info)">
+      <div style="color:var(--gold);font-weight:700;margin-bottom:6px">🩺 Medical Background</div>
+      <div style="font-size:13px;line-height:1.7;color:#E5E7EB">
+        {% if p.blood_group %}<b>Blood:</b> {{ p.blood_group }} · {% endif %}
+        {% if p.genotype    %}<b>Genotype:</b> {{ p.genotype }} · {% endif %}
+        {% if p.smokes      %}<b>Smokes:</b> {{ p.smokes }} · {% endif %}
+        {% if p.drinks_alcohol %}<b>Alcohol:</b> {{ p.drinks_alcohol }}{% endif %}
+        {% if p.chronic_conditions %}
+          <br><b>Chronic conditions:</b> {{ p.chronic_conditions }}
+        {% endif %}
+        {% if p.current_medications %}
+          <br><b>Current meds:</b> {{ p.current_medications }}
+        {% endif %}
+        {% if p.past_surgeries %}
+          <br><b>Past surgeries:</b> {{ p.past_surgeries }}
+        {% endif %}
+        {% if p.family_history %}
+          <br><b>Family history:</b> {{ p.family_history }}
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- ────── VITALS ────── -->
+  {% if vitals %}
+    <div style="background:#064E3B;padding:10px 14px;border-radius:6px;margin-bottom:14px;
+                border-left:4px solid #10B981">
+      <div style="color:var(--gold);font-weight:700;margin-bottom:6px">📊 Vitals
+        <span class="muted" style="font-weight:400;font-size:12px">
+          ({{ vitals.taken_at| portal_dt }})
+          {% if vitals.triage_level %} · Triage: <b>{{ vitals.triage_level }}</b>{% endif %}
+        </span>
+      </div>
+      <div style="font-size:13px;line-height:1.8;color:#A7F3D0">
+        {% if vitals.temperature %}<b>Temp:</b> {{ vitals.temperature }}°C · {% endif %}
+        {% if vitals.blood_pressure %}<b>BP:</b> {{ vitals.blood_pressure }} · {% endif %}
+        {% if vitals.pulse %}<b>Pulse:</b> {{ vitals.pulse }} bpm · {% endif %}
+        {% if vitals.respiratory_rate %}<b>RR:</b> {{ vitals.respiratory_rate }}/min · {% endif %}
+        {% if vitals.spo2 %}<b>SpO₂:</b> {{ vitals.spo2 }}% · {% endif %}
+        {% if vitals.blood_sugar %}<b>BS:</b> {{ vitals.blood_sugar }} mg/dL · {% endif %}
+        {% if vitals.pain_scale is not none %}<b>Pain:</b> {{ vitals.pain_scale }}/10{% endif %}
+        {% if vitals.weight or vitals.height or vitals.bmi %}
+          <br>
+          {% if vitals.weight %}<b>Weight:</b> {{ vitals.weight }} kg · {% endif %}
+          {% if vitals.height %}<b>Height:</b> {{ vitals.height }} cm · {% endif %}
+          {% if vitals.bmi    %}<b>BMI:</b> {{ vitals.bmi }} ({{ vitals.bmi_category }}){% endif %}
+        {% endif %}
+        {% if vitals.lmp_date or vitals.pregnancy_status %}
+          <br>
+          {% if vitals.lmp_date %}<b>LMP:</b> {{ vitals.lmp_date }} · {% endif %}
+          {% if vitals.pregnancy_status %}<b>Pregnancy:</b> {{ vitals.pregnancy_status }}{% endif %}
+        {% endif %}
+      </div>
+      {% if vitals.notes %}
+        <div style="margin-top:6px;color:#D1FAE5;font-size:13px">
+          <b>Nurse notes:</b> {{ vitals.notes }}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div style="background:#78350F;color:#FDE68A;padding:10px 14px;border-radius:6px;
+                margin-bottom:14px;border-left:4px solid var(--warn)">
+      ⚠ No vitals recorded for this visit.
+    </div>
+  {% endif %}
+
+  <!-- ────── TEST COMPARISON / UPDATE (shown first, always when a result is on file) ────── -->
+  {% if patient_tests %}
+  <div style="background:#f3faf5;border:1px solid #CDEBD8;border-radius:10px;padding:14px;margin-bottom:14px">
+    <div style="color:#15804a;font-weight:800;margin-bottom:6px">📊 Testing Result across visits</div>
+    <div style="font-size:.8rem;color:#5E6E63;margin-bottom:8px">Each column is a check, by date. The mark is the Testing Result: - normal, + mild, ++ moderate, +++ severe (value shown small beneath). ▲ higher than the previous check, ▼ lower.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      {% if latest_doc %}<a class="btn btn-primary" target="_blank" href="{{ url_for('portal_clinic.patient_hand_report', pid=visit.patient_id, tid=latest_doc.id) }}">📄 Hand analysis Report</a>{% endif %}
+      <a class="btn btn-secondary" target="_blank" href="{{ url_for('portal_clinic.patient_comparison', pid=visit.patient_id) }}">📊 Across-visit comparison</a>
+      {% if latest_doc %}<a class="btn btn-info" href="{{ url_for('portal_clinic.view_test_doc', tid=latest_doc.id) }}">📄 Open original Quantum file</a>{% endif %}
+      <a class="btn btn-secondary" href="{{ url_for('portal_clinic.patient_folder', pid=visit.patient_id) }}">📁 Folder</a>
+    </div>
+    {% if not (trend_cols and trend_cols|length > 0) %}
+    <div style="background:#FFF6E6;border:1px solid #F0D9A8;border-radius:8px;padding:10px 12px;color:#8a5a00;font-size:.86rem">
+      The measurement values could not be read from this report, so the comparison is empty. Open the original Quantum file above. For the values to read, upload the <b>original PDF exported by the Quantum machine</b> (with selectable text); scanned copies or phone photos often do not read.
+    </div>
+    {% else %}
+    <div style="overflow:auto;max-height:44vh;border:1px solid #CDEBD8;border-radius:8px;background:#fff">
+      <table style="width:100%;border-collapse:collapse;font-size:.82rem">
+        <thead>
+        <tr style="background:#EAF6EF">
+          <th style="padding:6px 8px;text-align:left" rowspan="2">Testing Item</th>
+          <th style="padding:6px 8px" rowspan="2">Normal Range</th>
+          <th style="padding:6px 8px;text-align:center;background:#DDF0E4;color:#0f5c35" colspan="{{ trend_cols|length }}">Testing Result</th>
+        </tr>
+        <tr style="background:#EAF6EF">
+          {% for c in trend_cols %}<th style="padding:5px 8px;white-space:nowrap;text-align:center">{{ c.when.strftime('%d-%m-%y') if c.when else '—' }}</th>{% endfor %}
+        </tr></thead>
+        <tbody>
+        {% for row in trend_rows %}
+          <tr style="border-bottom:1px solid #eef3ef">
+            <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:#fff">{{ row.name }}</td>
+            <td style="padding:5px 8px;color:#5E6E63;white-space:nowrap">{% if row.range %}{{ '%g'|format(row.range[0]) }} – {{ '%g'|format(row.range[1]) }}{% else %}—{% endif %}</td>
+            {% for cell in row.cells %}
+              {% if cell.v is none %}<td style="text-align:center;color:#ccc">·</td>
+              {% else %}
+                {% set res = cell.result or ('-' if cell.flag=='OK' else '+') %}
+                {% set bg = '#FBE3E3' if res=='+++' else ('#FCE3CC' if res=='++' else ('#FBEFD9' if res=='+' else '#EAF6EF')) %}
+                {% set fg = '#9A2020' if res=='+++' else ('#9A5A14' if res=='++' else ('#9A6414' if res=='+' else '#15804a')) %}
+                <td style="text-align:center;background:{{ bg }};color:{{ fg }}"><b>{{ res }}</b><br><span style="font-size:.7rem;color:#6b7a70">{{ '%g'|format(cell.v) }}{% if cell.arrow=='up' %} <span style="color:#c0392b">▲</span>{% elif cell.arrow=='down' %} <span style="color:#1e6fb0">▼</span>{% endif %}</span></td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- ────── TEST RESULTS (uploaded by nurse) ────── -->
+  {% if patient_tests %}
+    <div style="background:#0f2e4a;border:1px solid #2b6cb0;border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="color:#1e6fb0;font-weight:700;margin-bottom:10px">🧪 Test results on file ({{ patient_tests|length }})</div>
+      {% for t in patient_tests %}
+        <div style="border-top:1px solid #d9e6dd;padding:10px 0">
+          <div style="color:#fff;font-weight:700">
+            {{ t.test_name }}
+            {% if t.abnormal_count %}<span style="background:#c0392b;color:#fff;font-size:11px;padding:1px 7px;border-radius:999px;margin-left:6px">{{ t.abnormal_count }} abnormal</span>{% endif %}
+            <span style="color:#5e6e63;font-weight:400;font-size:12px"> · {{ t.created_at| portal_dt }} · by {{ t.nurse_name or 'n/a' }}</span>
+          </div>
+          {% if t.extracted_summary %}
+            <div style="background:#fdf6e3;border:1px solid #b8860b;border-radius:6px;padding:8px 10px;margin-top:6px;color:#7a4e00;font-size:12px;white-space:pre-wrap;max-height:9em;overflow:auto">{{ t.extracted_summary }}</div>
+          {% endif %}
+          {% if t.pdf_filename %}
+            <a href="{{ url_for('portal_clinic.view_test_doc', tid=t.id) }}"
+               style="display:inline-block;margin-top:8px;background:#2b6cb0;color:#fff;padding:6px 14px;border-radius:6px;text-decoration:none;font-weight:700;font-size:13px">📄 Open &amp; read</a>
+            <a href="{{ url_for('portal_clinic.nurse_test_result', tid=t.id, dl=1) }}"
+               style="display:inline-block;margin-top:8px;margin-left:6px;background:#15804a;color:#fff;padding:6px 14px;border-radius:6px;text-decoration:none;font-weight:700;font-size:13px">💾 Save / Download</a>
+          {% else %}
+            <span style="color:#b8860b;font-size:12px">⏳ Result not uploaded yet</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- ────── DIAGNOSIS / PRESCRIPTION FORM ────── -->
+  <form method="post" data-autosave="consult:{{ visit.id }}" data-offline data-offline-label="Doctor consultation">
+    <div class="form-row"><label>Diagnosis</label>
+      <textarea name="diagnosis" rows="3">{{ prescription.diagnosis if prescription else '' }}</textarea></div>
+    <div class="form-row"><label>Prescription / Treatment plan</label>
+      <textarea name="prescription" rows="8">{{ prescription.prescription if prescription else '' }}</textarea></div>
+    <div class="form-actions">
+      <a class="btn btn-secondary" href="{{ url_for('portal_clinic.doctor_queue') }}">Back</a>
+      <button name="action" value="save" class="btn btn-info">Save (keep here)</button>
+      <button name="action" value="send" class="btn btn-primary">💊 Save & Send Rx to Nurse →</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

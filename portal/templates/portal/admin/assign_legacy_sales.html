@@ -1,0 +1,96 @@
+{% extends "portal/base.html" %}
+{% block title %}Assign Legacy Sales, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">🔗 Assign Imported AJOSE Sales to Cashiers</h1>
+<p class="muted" style="font-size:13px;margin:-8px 0 18px">
+  When you imported from old AJOSE, sales came in <b>without a cashier owner</b>
+  in the new system. Use this page to assign batches of those sales to the
+  matching new user account. After assignment, each cashier can see their own
+  history in <i>📜 My Sales</i> and re-print any receipt.
+</p>
+
+<form method="post">
+
+{% if groups %}
+  <div class="card">
+    <div class="card-title">📜 Imported sales grouped by their AJOSE cashier name</div>
+    <div class="card-body" style="padding:0">
+      <table class="compact">
+        <thead><tr>
+          <th>AJOSE Cashier Name</th>
+          <th class="text-center">Receipts</th>
+          <th class="text-right">Total</th>
+          <th>Date range</th>
+          <th>Assign to →</th>
+        </tr></thead>
+        <tbody>
+        {% for name, count, total, dmin, dmax in groups %}
+          <tr>
+            <td><b>{{ name }}</b></td>
+            <td class="text-center">{{ count }}</td>
+            <td class="text-right">{{ total| portal_money }}</td>
+            <td><small>{{ dmin.strftime('%Y-%m-%d') if dmin else '' }}
+              → {{ dmax.strftime('%Y-%m-%d') if dmax else '' }}</small></td>
+            <td>
+              <select name="legacy_{{ name }}">
+                <option value="">don't assign,</option>
+                {% for u in users %}
+                  <option value="{{ u.id }}">{{ u.full_name }} ({{ u.role }})</option>
+                {% endfor %}
+              </select>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="form-actions" style="margin-top:14px">
+    <button class="btn btn-primary" style="padding:12px 24px">
+      ✅ Apply assignments
+    </button>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body" style="text-align:center;padding:24px;color:#9CA3AF">
+      No imported sales have a recognizable AJOSE cashier name attached.
+      Either the AJOSE database didn't store one, or all imported sales
+      have already been assigned.
+    </div>
+  </div>
+{% endif %}
+
+</form>
+
+{% if unnamed > 0 %}
+  <div class="card" style="margin-top:18px;border-color:#F59E0B">
+    <div class="card-title" style="background:#78350F;color:#FDE68A">
+      ⚠ {{ unnamed }} imported sales have NO cashier name at all
+    </div>
+    <div class="card-body">
+      <p style="font-size:13px;color:#FEF3C7">
+        These sales have no cashier in the new system AND no name from AJOSE.
+        Pick a user to assign them all to (e.g. create a user called
+        <code>ajose_legacy</code> in Users → New User, then assign here):
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        {% for u in users %}
+          <form method="post"
+                action="{{ url_for('portal_admin.assign_all_legacy_to', uid=u.id) }}"
+                onsubmit="return confirm('Assign ALL {{ unnamed }} unnamed legacy sales to {{ u.full_name }}?');">
+            <button class="btn btn-secondary" style="padding:6px 12px">
+              → {{ u.full_name }} ({{ u.role }})
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<p style="margin-top:14px;font-size:12px;color:#9CA3AF;text-align:center">
+  Tip: create the original AJOSE cashier names as new users first (Users → New User),
+  then return here to map them.
+</p>
+{% endblock %}

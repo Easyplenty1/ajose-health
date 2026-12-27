@@ -1,0 +1,147 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<h1 class="page-title">🩺 Patients</h1>
+{% if current_user.role == 'admin' %}
+<div style="margin:0 0 10px"><a class="btn btn-secondary" href="{{ url_for('portal_clinic.nurse_accounts') }}">🧾 Nurse Accounts (all)</a></div>
+{% endif %}
+<div id="offlineNote" style="display:none;background:#FBF4E1;border:1px solid #EAD9A6;color:#7A5B12;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:13px">📱 Offline: showing the saved copy on this device. Results update as you type.</div>
+<form class="toolbar" id="patientSearchForm">
+  <input type="search" name="q" value="{{ q }}" placeholder="Name / phone / code…" class="grow" id="patientSearchBox">
+  <button class="btn btn-secondary">Search</button>
+  {% if current_user.role in ('admin','nurse') %}
+    <a class="btn btn-info"
+       href="{{ url_for('portal_admin.patients_export', fmt='xlsx', q=q) }}"
+       title="Export patient roster to Excel">📊 Excel</a>
+    <a class="btn btn-info"
+       href="{{ url_for('portal_admin.patients_export', fmt='csv', q=q) }}"
+       title="Export patient roster to CSV">📄 CSV</a>
+  {% endif %}
+  {% if current_user.role == 'admin' %}
+    <a class="btn btn-primary"
+       href="{{ url_for('portal_admin.patients_records_export', fmt='xlsx') }}"
+       title="Full records: patients + doctors' prescriptions + tests, all sheets">📦 Full records (Excel)</a>
+  {% endif %}
+</form>
+<table>
+  <thead><tr>
+    <th>Code</th><th>Name</th><th>Age</th><th>Sex</th><th>Phone</th>
+    <th>Blood/Genotype</th><th>Allergy</th><th>Address</th><th>Created</th>
+    {% if current_user.role == 'admin' %}<th>Action</th>{% endif %}
+  </tr></thead>
+  <tbody id="patientsBody">
+  {% for p in patients %}
+    <tr>
+      <td>{{ p.patient_code }}</td>
+      <td>{{ p.full_name }}</td>
+      <td>{{ p.computed_age if p.computed_age is not none else '' }}</td>
+      <td>{{ p.sex or '' }}</td>
+      <td>{{ p.phone or '' }}</td>
+      <td>
+        {% if p.blood_group %}{{ p.blood_group }}{% endif %}
+        {% if p.genotype %}/{{ p.genotype }}{% endif %}
+      </td>
+      <td>
+        {% if p.has_allergy_alert %}
+          <span style="background:#7F1D1D;color:#FECACA;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">⚠ {{ p.allergies|truncate(30) }}</span>
+        {% endif %}
+      </td>
+      <td>{{ (p.address or '')|truncate(40) }}</td>
+      <td>{{ p.created_at| portal_dt }}</td>
+      {% if current_user.role == 'admin' %}
+        <td style="white-space:nowrap">
+          <a class="btn btn-info" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_last_slip', pid=p.id) }}"
+             title="Print the last registration slip (POS)">🖨 Slip</a>
+          <a class="btn btn-secondary" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_folder', pid=p.id) }}"
+             title="Patient folder: all reports &amp; measurement trends">📁 Folder</a>
+          <a class="btn btn-secondary" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_history', pid=p.id) }}"
+             title="Full history &amp; test PDFs">🗂 History</a>
+          <a class="btn btn-primary" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_admin.quick_rx', pid=p.id) }}"
+             title="Quick prescription">⚡ Rx</a>
+          <a class="btn btn-info" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_admin.patient_edit', pid=p.id) }}"
+             title="Edit patient">✏</a>
+          <button type="button" class="btn btn-danger"
+                  style="padding:4px 8px;font-size:12px"
+                  onclick="if(confirm('⚠ DELETE patient: {{ p.full_name|e }}\n({{ p.patient_code }})\n\nThis will permanently DELETE:\n• Patient record\n• All visits\n• All vitals\n• All prescriptions\n• All sales tied to those visits\n\nThis cannot be undone. Continue?')) document.getElementById('delp{{ p.id }}').submit();"
+                  title="Delete patient + all history">🗑</button>
+          <form id="delp{{ p.id }}" method="post" style="display:none"
+                action="{{ url_for('portal_admin.patient_delete', pid=p.id) }}"></form>
+        </td>
+      {% elif current_user.role in ('nurse', 'doctor') %}
+        <td style="white-space:nowrap">
+          {% if current_user.role == 'nurse' %}
+          <a class="btn btn-success" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.nurse_new_check', pid=p.id) }}"
+             title="New Quantum check for this patient">🩺 New Check</a>
+          {% endif %}
+          <a class="btn btn-info" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_last_slip', pid=p.id) }}"
+             title="Print the last registration slip (POS)">🖨 Slip</a>
+          <a class="btn btn-secondary" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_folder', pid=p.id) }}"
+             title="Patient folder: all reports &amp; measurement trends">📁 Folder</a>
+          <a class="btn btn-secondary" style="padding:4px 8px;font-size:12px"
+             href="{{ url_for('portal_clinic.patient_history', pid=p.id) }}"
+             title="Full history &amp; test PDFs">🗂 History</a>
+        </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<script>
+(function () {
+  var ROOT = (window.PORTAL_ROOT || "").replace(/\/$/, "");
+  var box = document.getElementById("patientSearchBox");
+  var form = document.getElementById("patientSearchForm");
+  var body = document.getElementById("patientsBody");
+  var note = document.getElementById("offlineNote");
+  var canFolder = {{ 'true' if current_user.role in ('admin','nurse','doctor') else 'false' }};
+  function esc(s){ s=(s==null?"":String(s)); return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+  function age(p){
+    if (p.age!=null && p.age!=="") return p.age;
+    if (p.date_of_birth){ var y=parseInt(String(p.date_of_birth).slice(0,4),10); if(y){ return (new Date().getFullYear()-y); } }
+    return "";
+  }
+  function render(rows){
+    var cols = {{ 10 if current_user.role == 'admin' else 9 }};
+    if (!rows.length){ body.innerHTML = '<tr><td colspan="'+cols+'" style="text-align:center;color:#888;padding:16px">No patient found in the saved copy.</td></tr>'; return; }
+    var html = rows.map(function(p){
+      var bg = (p.blood_group||"") + (p.genotype?("/"+p.genotype):"");
+      var folder = ROOT + "/clinic/patient/" + p.id + "/folder";
+      var act = canFolder ? ('<td style="white-space:nowrap"><a class="btn btn-secondary" style="padding:4px 8px;font-size:12px" href="'+folder+'">📁 Folder</a></td>') : "";
+      var allergy = p.allergies ? ('<span style="background:#7F1D1D;color:#FECACA;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">⚠ '+esc(String(p.allergies).slice(0,30))+'</span>') : "";
+      var code = p._pending ? '<span style="background:#FFF3CD;color:#7A5B00;padding:1px 6px;border-radius:8px;font-size:11px">not sent yet</span>' : esc(p.patient_code);
+      return '<tr><td>'+code+'</td><td>'+esc(p.full_name)+'</td><td>'+esc(age(p))+
+             '</td><td>'+esc(p.sex||"")+'</td><td>'+esc(p.phone||"")+'</td><td>'+esc(bg)+
+             '</td><td>'+allergy+'</td><td>'+esc(String(p.address||"").slice(0,40))+'</td><td></td>'+act+'</tr>';
+    }).join("");
+    body.innerHTML = html;
+  }
+  function offlineSearch(){
+    if (!window.AJOSEDB) return;
+    AJOSEDB.searchPatients(box.value).then(render).catch(function(){});
+  }
+  function isOffline(){ return !navigator.onLine; }
+  function refresh(){
+    if (isOffline()){ note.style.display="block"; offlineSearch(); }
+    else { note.style.display="none"; }
+  }
+  // When offline, search the local copy instead of submitting to the server.
+  if (form){
+    form.addEventListener("submit", function(e){ if (isOffline()){ e.preventDefault(); offlineSearch(); } });
+  }
+  if (box){
+    box.addEventListener("input", function(){ if (isOffline()) offlineSearch(); });
+  }
+  window.addEventListener("online", refresh);
+  window.addEventListener("offline", refresh);
+  refresh();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .rt{max-width:440px;margin:40px auto;background:#13294b;border:1px solid #c9a24a;
+     border-radius:16px;padding:32px;color:#fff;text-align:center}
+  .rt h2{color:#f5c518;margin-bottom:6px}
+  .rt p{color:#cfe4d6;font-size:.92rem;margin-bottom:18px}
+  .rt input{width:100%;padding:12px 14px;border-radius:10px;border:0;font-size:1rem;margin-bottom:14px}
+  .rt button{width:100%;padding:12px;border:0;border-radius:999px;background:#f5c518;
+     color:#1c2420;font-weight:800;font-size:1rem;cursor:pointer}
+</style>
+<div class="rt">
+  <div style="font-size:2.4rem">🔑</div>
+  <h2>Set a new password</h2>
+  <p>Hello <b>{{ user.full_name }}</b>, choose a new password for <code>{{ user.username }}</code>.</p>
+  <form method="post">
+    <input type="password" name="new" placeholder="New password" required minlength="4" autofocus>
+    <input type="password" name="confirm" placeholder="Confirm new password" required minlength="4">
+    <button type="submit">Save new password</button>
+  </form>
+</div>
+{% endblock %}

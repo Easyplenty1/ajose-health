@@ -1,0 +1,40 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .pc-wrap h2{color:var(--gold)}
+  .pc-note{color:#5e6e63;font-size:.88rem;margin-bottom:16px}
+  table.pc{width:100%;border-collapse:collapse;font-size:.92rem;background:#ffffff;border-radius:10px;overflow:hidden}
+  table.pc th{background:#f1f8f3;color:#17271d;padding:10px;text-align:left;font-size:.78rem}
+  table.pc td{padding:11px;border-bottom:1px solid #d9e6dd;color:#17271d}
+  .btn-resume{background:#1e7145;color:#fff;padding:6px 16px;border-radius:8px;text-decoration:none;font-weight:700;font-size:.85rem}
+  .btn-disc{background:none;border:0;color:#e06;cursor:pointer;font-weight:700;font-size:.85rem;margin-left:10px}
+</style>
+<div class="pc-wrap">
+  <h2>📋 Parked Patients</h2>
+  <p class="pc-note">Patients you paused to attend to someone else. Click <b>▶ Resume</b> to reopen one and continue.</p>
+
+  {% if rows %}
+    <table class="pc">
+      <thead><tr><th>Patient / Label</th><th>Note</th><th>Parked at</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><b style="color:#1c7a4a">{{ r.label }}</b></td>
+          <td style="color:#17271d">{{ r.note or 'n/a' }}</td>
+          <td style="color:#5e6e63"><small>{{ r.created_at| portal_dt }}</small></td>
+          <td style="white-space:nowrap">
+            <a class="btn-resume" href="{{ url_for('portal_clinic.parked_case_resume', cid=r.id) }}">▶ Resume</a>
+            <form method="post" action="{{ url_for('portal_clinic.parked_case_delete', cid=r.id) }}" style="display:inline"
+                  onsubmit="return confirm('Discard parked patient {{ r.label|e }}?')">
+              <button class="btn-disc" type="submit">🗑 Discard</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p style="color:#5e6e63;text-align:center;padding:30px">No parked patients. When you pause a patient, they appear here.</p>
+  {% endif %}
+</div>
+{% endblock %}

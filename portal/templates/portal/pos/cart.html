@@ -1,0 +1,123 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<h1 class="page-title">🛒 New Sale {% if patient_label and patient_label != 'Walk-in' %}· {{ patient_label }}{% endif %}</h1>
+
+<div class="sale-grid">
+  <!-- LEFT: catalog -->
+  <div class="sale-pane">
+    <div class="sale-phead">🛒 Search stock &amp; services
+      <span class="sale-sub" id="catCount"></span></div>
+    <div class="sale-search">
+      <span class="sale-search-ic">🔍</span>
+      <input id="catSearch" type="search" placeholder="Type a product name…">
+    </div>
+    <div class="sale-chips" id="catChips">
+      <span class="sale-chip on" data-f="all">All</span>
+      <span class="sale-chip" data-f="bottle">Bottles</span>
+      <span class="sale-chip" data-f="piece">Pieces</span>
+      <span class="sale-chip" data-f="low">Low stock</span>
+    </div>
+    <div class="cat-grid" id="catList"></div>
+  </div>
+
+  <!-- RIGHT: cart -->
+  <div class="sale-pane">
+    <div class="sale-phead">🧾 Cart <span class="sale-sub" id="cartCount"></span></div>
+    <div class="cart-items" id="cartList"></div>
+
+    <div class="cart-summary" id="cartSummary" style="display:none">
+      <div class="sumrow"><span>Items</span><span id="cartItemsCount">0</span></div>
+      <div class="sumrow"><span>Subtotal</span><span id="cartSubtotal"></span></div>
+    </div>
+
+    <div id="cartTotal" class="cart-total">TOTAL  {{ CURRENCY }}0.00</div>
+
+    <div class="sale-pay">
+      <label>Payment</label>
+      <select id="payMethod" onchange="onPayMethodChange()">
+        <option value="CASH">CASH</option>
+        <option value="TRANSFER">TRANSFER</option>
+        <option value="CARD">CARD</option>
+        <option value="POS">POS</option>
+        <option value="SPLIT">🔀 SPLIT payment (multiple methods)</option>
+      </select>
+    </div>
+
+    <!-- SPLIT-payment fields (shown only when SPLIT is chosen) -->
+    <div id="splitBox" style="display:none;background:#F3F8F4;border:1px solid var(--navy-line);
+                              padding:12px;border-radius:10px;margin-bottom:10px">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">
+        Enter what the customer paid via each channel. Amounts must add up to the total.
+      </div>
+      <div class="form-grid">
+        <div><label>💵 Cash paid</label>
+          <input type="number" step="0.01" min="0" id="splitCash" value="0" oninput="updateSplitSum()"></div>
+        <div><label>🏦 Transfer paid</label>
+          <input type="number" step="0.01" min="0" id="splitTransfer" value="0" oninput="updateSplitSum()"></div>
+        <div><label>💳 Card paid</label>
+          <input type="number" step="0.01" min="0" id="splitCard" value="0" oninput="updateSplitSum()"></div>
+        <div><label>📱 POS paid</label>
+          <input type="number" step="0.01" min="0" id="splitPos" value="0" oninput="updateSplitSum()"></div>
+      </div>
+      <div id="splitStatus" style="font-size:13px;padding:6px 0;text-align:right">
+        Sum: <b id="splitSum">0.00</b> · Target: <b id="splitTarget">0.00</b>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted)">
+        💡 If customer overpays in cash, the extra is automatically recorded as change given.
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button id="parkBtn" class="sale-park" style="flex:1" onclick="parkCart()">⏸ Park cart (help another customer)</button>
+      <a href="{{ url_for('portal_pos.parked_carts') }}" class="btn btn-info" style="display:flex;align-items:center">📋 Parked ({{ parked_count or 0 }})</a>
+    </div>
+    <button id="checkoutBtn" class="sale-checkout">✓ CHECKOUT &amp; PRINT RECEIPT</button>
+  </div>
+</div>
+
+<script>
+  window.POS_VISIT_ID = {{ vid|tojson if vid else 'null' }};
+  window.CURRENCY = "{{ CURRENCY }}";
+  window.RESUME_CART = {{ resume_cart|tojson if resume_cart else 'null' }};
+
+  function onPayMethodChange() {
+    const m = document.getElementById('payMethod').value;
+    document.getElementById('splitBox').style.display = (m === 'SPLIT') ? 'block' : 'none';
+    if (m === 'SPLIT') updateSplitSum();
+  }
+  function updateSplitSum() {
+    const c = parseFloat(document.getElementById('splitCash').value) || 0;
+    const t = parseFloat(document.getElementById('splitTransfer').value) || 0;
+    const cd = parseFloat(document.getElementById('splitCard').value) || 0;
+    const p = parseFloat(document.getElementById('splitPos').value) || 0;
+    const sum = c + t + cd + p;
+    const totalText = document.getElementById('cartTotal').textContent;
+    const total = parseFloat(totalText.replace(/[^\d.-]/g, '')) || 0;
+    document.getElementById('splitSum').textContent = sum.toFixed(2);
+    document.getElementById('splitTarget').textContent = total.toFixed(2);
+    document.getElementById('splitStatus').style.color =
+      (Math.abs(sum - total) < 0.01) ? 'var(--leaf-deep)'
+      : (sum > total) ? '#9A6414' : '#9A2020';
+  }
+  async function parkCart() {
+    const label = prompt("Label for this cart (e.g. customer name or description):");
+    if (!label || !label.trim()) return;
+    if (!window.getCartItems) { alert('Cart not ready.'); return; }
+    const items = window.getCartItems();
+    if (!items || items.length === 0) { alert('Cart is empty, nothing to park.'); return; }
+    const total = parseFloat(document.getElementById('cartTotal').textContent
+                    .replace(/[^\d.-]/g,'')) || 0;
+    try {
+      const res = await fetch("{{ url_for('portal_pos.park_cart') }}", {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({label: label.trim(), items, total})
+      });
+      const j = await res.json();
+      if (j.ok) window.location = "{{ url_for('portal_pos.parked_carts') }}";
+      else alert('Could not park: ' + (j.error || 'unknown'));
+    } catch (e) { alert('Park failed: ' + e.message); }
+  }
+</script>
+<script src="{{ url_for('portal_main.static', filename='js/cart.js') }}?v={{ ASSET_V }}"></script>
+{% endblock %}

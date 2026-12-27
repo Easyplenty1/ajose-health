@@ -1,0 +1,16 @@
+# Add these to your AJOSE website's requirements.txt.
+Flask>=3.0             # the web framework itself
+itsdangerous>=2.0        # signed password-reset tokens (ships with Flask)
+Flask-SQLAlchemy>=3.1
+Flask-Login>=0.6
+waitress>=3.0          # steady all-day server for the always-on PC
+webauthn>=2.0          # Windows Hello (system PIN, face, fingerprint) on the PC
+openpyxl>=3.1          # Excel exports (stock, sales, earnings)
+python-docx>=1.1       # Word exports
+reportlab>=4.0         # PDF receipts & reports
+qrcode[pil]>=7.4       # receipt QR codes
+psycopg2-binary>=2.9   # PostgreSQL driver — REQUIRED in production
+pypdf>=4.0            # read/extract uploaded test-result PDFs (Quantum reports)
+pdf2image>=1.17       # OCR fallback: render scanned PDFs to images (needs Poppler)
+pytesseract>=0.3.10   # OCR fallback: read scanned/image reports (needs Tesseract)
+Pillow>=10.0          # image handling for OCR and QR codes

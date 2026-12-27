@@ -1,0 +1,121 @@
+{% extends "portal/base.html" %}
+{% block content %}
+{% include 'portal/_doc_logo.html' %}
+<style>
+  .ph-head{background:linear-gradient(135deg,#174f31,#2f8f5b);color:#fff;border-radius:14px;padding:22px 24px;margin-bottom:20px}
+  .ph-head h2{margin:0 0 4px;color:#fff}
+  .ph-head .sub{color:#e9f6ee;font-size:.92rem}
+  .ph-head .chips{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+  .ph-head .chip{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);
+     border-radius:999px;padding:5px 14px;font-size:.84rem;font-weight:700}
+  .tl{position:relative;padding-left:26px}
+  .tl::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:#d9e6dd}
+  .tl-item{position:relative;margin-bottom:18px;background:#ffffff;border:1px solid #d9e6dd;
+     border-radius:12px;padding:16px 18px}
+  .tl-item::before{content:"";position:absolute;left:-22px;top:20px;width:12px;height:12px;border-radius:50%;
+     background:#1c7a4a;border:2px solid #e7f7ee}
+  .tl-item.test::before{background:#2b9edb}
+  .tl-when{color:#5e6e63;font-size:.8rem;font-weight:700}
+  .tl-title{color:#1c7a4a;font-size:1.05rem;margin:2px 0 8px}
+  .tl-title.test{color:#1e6fb0}
+  .attend{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 10px}
+  .attend .a{font-size:.85rem;color:#17271d}
+  .attend .a b{color:#fff}
+  .vrow{display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;color:#17271d;margin:6px 0}
+  .vrow span b{color:#15804a}
+  .dx{background:#e7f7ee;border-left:3px solid #1e7145;padding:8px 12px;border-radius:6px;margin-top:8px;color:#fff;font-size:.9rem}
+  .pdf-link{display:inline-block;background:#2b6cb0;color:#fff;padding:6px 14px;border-radius:8px;
+     text-decoration:none;font-weight:700;font-size:.84rem;margin-top:8px}
+  .extract{background:#fdf6e3;border:1px solid #b8860b;border-radius:8px;padding:10px 12px;margin-top:8px;
+     color:#7a4e00;font-size:.84rem;white-space:pre-wrap;max-height:8em;overflow:auto}
+  .abn{background:#c0392b;color:#fff;font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
+  .back{color:#17271d;text-decoration:none}
+  .paybadge{font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:700}
+  .pb-paid{background:#1e7145;color:#fff}.pb-unpaid{background:#c0392b;color:#fff}
+</style>
+
+<p style="display:flex;justify-content:space-between;align-items:center">
+  <a class="back" href="javascript:history.back()">← Back</a>
+  <a href="{{ url_for('portal_admin.patient_file_pdf', pid=patient.id) }}" target="_blank"
+     style="background:#c0392b;color:#fff;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:700">
+     📄 Download patient file (PDF)</a>
+</p>
+
+<div class="ph-head">
+  <h2>🗂 {{ patient.full_name }}</h2>
+  <div class="sub">
+    Code {{ patient.patient_code }}
+    {% if patient.sex %} · {{ patient.sex }}{% endif %}
+    {% if patient.age %} · {{ patient.age }} yrs{% endif %}
+    {% if patient.phone %} · 📞 {{ patient.phone }}{% endif %}
+  </div>
+  {% if patient.allergies %}<div class="sub" style="color:#ffd0d0;margin-top:6px">⚠️ Allergies: {{ patient.allergies }}</div>{% endif %}
+  <div class="chips">
+    <span class="chip">{{ visit_count }} visit(s)</span>
+    <span class="chip">{{ test_count }} test(s)</span>
+  </div>
+</div>
+
+<h3 style="color:var(--gold);margin-bottom:12px">Complete history, newest first</h3>
+
+{% if not timeline %}
+  <p style="color:#5e6e63">No records yet for this patient.</p>
+{% endif %}
+
+<div class="tl">
+  {% for it in timeline %}
+    {% if it.type == 'visit' %}
+      <div class="tl-item">
+        <div class="tl-when">{{ it.when.strftime('%A, %d %b %Y · %H:%M') if it.when }}</div>
+        <div class="tl-title">🏥 Clinic visit{% if it.visit.status %}, {{ it.visit.status.replace('_',' ').title() }}{% endif %}</div>
+        <div class="attend">
+          <div class="a">👩‍⚕️ Nurse: <b>{{ it.nurse or 'n/a' }}</b></div>
+          <div class="a">🩺 Doctor: <b>{{ it.doctor or 'n/a' }}</b></div>
+        </div>
+        {% if it.complaint %}<div style="color:#17271d;font-size:.9rem">Complaint: {{ it.complaint }}</div>{% endif %}
+        {% for v in it.vitals %}
+          <div class="vrow">
+            {% if v.blood_pressure %}<span>BP <b>{{ v.blood_pressure }}</b></span>{% endif %}
+            {% if v.temperature %}<span>Temp <b>{{ v.temperature }}°</b></span>{% endif %}
+            {% if v.pulse %}<span>Pulse <b>{{ v.pulse }}</b></span>{% endif %}
+            {% if v.spo2 %}<span>SpO₂ <b>{{ v.spo2 }}%</b></span>{% endif %}
+            {% if v.blood_sugar %}<span>Sugar <b>{{ v.blood_sugar }}</b></span>{% endif %}
+            {% if v.weight %}<span>Wt <b>{{ v.weight }}kg</b></span>{% endif %}
+          </div>
+        {% endfor %}
+        {% for rx in it.rxs %}
+          <div class="dx">
+            {% if rx.diagnosis %}<b>Diagnosis:</b> {{ rx.diagnosis }}<br>{% endif %}
+            {% if rx.prescription %}<b>Rx:</b> {{ rx.prescription }}{% endif %}
+          </div>
+        {% endfor %}
+        {% if it.visit %}
+        <a class="pdf-link" style="background:#15804a;margin-top:8px"
+           href="{{ url_for('portal_clinic.visit_slip', vid=it.visit.id) }}" target="_blank">🖨 Reprint registration slip</a>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="tl-item test">
+        <div class="tl-when">{{ it.when.strftime('%A, %d %b %Y · %H:%M') if it.when }}</div>
+        <div class="tl-title test">🧪 {{ it.test.test_name }}
+          {% if it.test.abnormal_count %}<span class="abn">{{ it.test.abnormal_count }} abnormal</span>{% endif %}
+        </div>
+        <div class="attend">
+          <div class="a">Uploaded by: <b>{{ it.by or 'n/a' }}</b></div>
+          <div class="a">Payment:
+            {% if it.test.is_paid %}<span class="paybadge pb-paid">PAID {{ it.test.payment_method }}</span>
+            {% else %}<span class="paybadge pb-unpaid">UNPAID</span>{% endif %}
+            ₦{{ '{:,.0f}'.format(it.test.price) }}</div>
+        </div>
+        {% if it.test.extracted_summary %}
+          <div class="extract">{{ it.test.extracted_summary }}</div>
+        {% endif %}
+        {% if it.test.pdf_filename %}
+          <a class="pdf-link" href="{{ url_for('portal_clinic.view_test_doc', tid=it.test.id) }}">📄 Open report</a>
+          <a class="pdf-link" style="background:#15804a" href="{{ url_for('portal_clinic.nurse_test_result', tid=it.test.id, dl=1) }}">💾 Save</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

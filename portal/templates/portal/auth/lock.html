@@ -1,0 +1,117 @@
+{% extends "portal/base.html" %}
+{% block title %}Unlock, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="login-bg" style="margin:-16px">
+  <div class="login-card">
+    <div class="login-emblem">
+      {% if LOGO_URL %}<img src="{{ LOGO_URL }}" alt="Logo">{% else %}✚{% endif %}
+    </div>
+    <h1 class="login-title">{{ CLINIC_NAME }}</h1>
+    <p class="login-tagline" id="lockWho">Open with your PIN</p>
+    <div class="login-divider"></div>
+
+    <div class="flash-list" id="lockErr" style="display:none"></div>
+
+    <label>Username:</label>
+    <input type="text" id="lockUser" autocapitalize="none" autocomplete="username"
+           placeholder="e.g. nurse">
+
+    <label>PIN:</label>
+    <div class="pw-row">
+      <input type="password" id="pin" inputmode="numeric" autocomplete="off"
+             pattern="[0-9]*" maxlength="8" style="letter-spacing:6px;font-size:20px;text-align:center">
+      <button type="button" class="pw-toggle" onclick="
+          var e=document.getElementById('pin'); e.type = e.type==='password' ? 'text' : 'password';">👁</button>
+    </div>
+
+    <button type="button" class="login-btn" id="openBtn">Open</button>
+
+    <button type="button" id="bioBtn" class="login-btn"
+            style="display:none;background:#fff;color:#15804A;border:1px solid #15804A;margin-top:8px">
+      👆 Use fingerprint / phone lock
+    </button>
+
+    <button type="button" id="helloBtn" class="login-btn"
+            style="display:none;background:#fff;color:#15804A;border:1px solid #15804A;margin-top:8px">
+      🪪 Use Windows Hello (PIN, face, fingerprint)
+    </button>
+
+    <div class="login-forgot" style="justify-content:center;margin-top:12px">
+      <a href="{{ url_for('portal_auth.login') }}?full=1">Forgot PIN? Open with password, then change it in My account.</a>
+    </div>
+
+    <div class="login-credit">
+      POWERED BY <b>Engr. Isiaka Adigun. H.</b>
+      <span class="ep">♦ Easyplenty ♦</span>
+    </div>
+  </div>
+</div>
+
+<script>
+window.addEventListener("load", function(){
+  var ROOT = (window.PORTAL_ROOT || "").replace(/\/$/,"");
+  var userEl = document.getElementById("lockUser");
+  // Prefill the last staff who used this device, but anyone can type their own.
+  try { var last = localStorage.getItem("ajLastUser") || ""; if (last) userEl.value = last; } catch(e){}
+
+  function err(m){ var e=document.getElementById("lockErr"); e.style.display="block";
+    e.innerHTML = "<div class='flash-danger' style='padding:8px'>"+m+"</div>"; }
+
+  function openWithPin(){
+    var user = (userEl.value || "").trim();
+    var pin = document.getElementById("pin").value.trim();
+    if (!user) { err("Enter your username."); userEl.focus(); return; }
+    if (pin.length < 4) { err("Enter your PIN."); return; }
+    fetch(ROOT + "/pin-login", { method:"POST", credentials:"include",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ username:user, pin:pin }) })
+      .then(function(r){ return r.json().then(function(j){ return {s:r.status,j:j}; }); })
+      .then(function(res){
+        if (res.j && res.j.ok) {
+          try { localStorage.setItem("ajLastUser", user); localStorage.setItem("ajHasPin","1"); } catch(e){}
+          location.href = res.j.redirect || (ROOT + "/");
+        }
+        else if (res.s === 429) { err("Too many tries. Wait " + (res.j.minutes||5) + " minutes, or use your password."); }
+        else { err("Wrong PIN. Try again, or use your password."); }
+      })
+      .catch(function(){ err("Could not reach the server. Are you connected?"); });
+  }
+  document.getElementById("openBtn").addEventListener("click", openWithPin);
+  document.getElementById("pin").addEventListener("keydown", function(e){ if(e.key==="Enter") openWithPin(); });
+  userEl.addEventListener("keydown", function(e){ if(e.key==="Enter") document.getElementById("pin").focus(); });
+  if (!userEl.value) userEl.focus(); else document.getElementById("pin").focus();
+
+  // Fingerprint button only inside the phone app (the APK bridge)
+  // Windows Hello on the PC: show it when the typed user has it set up here.
+  if (window.AJOSEHello) {
+    var hbtn = document.getElementById("helloBtn");
+    function refreshHello(){
+      var u = (userEl.value || "").trim();
+      if (!u) { hbtn.style.display = "none"; return; }
+      AJOSEHello.available().then(function(ok){
+        if (!ok) { hbtn.style.display = "none"; return; }
+        AJOSEHello.has(u).then(function(has){ hbtn.style.display = has ? "block" : "none"; });
+      });
+    }
+    userEl.addEventListener("input", refreshHello);
+    refreshHello();
+    hbtn.addEventListener("click", function(){
+      var u = (userEl.value || "").trim();
+      if (!u) { err("Enter your username."); userEl.focus(); return; }
+      AJOSEHello.login(u).then(function(j){
+        if (j && j.ok) {
+          try { localStorage.setItem("ajLastUser", u); } catch(e){}
+          location.href = j.redirect || (ROOT + "/");
+        } else { err("Windows Hello did not sign you in."); }
+      }).catch(function(){ err("Windows Hello was cancelled or is not available."); });
+    });
+  }
+
+  if (window.AJOSE && typeof window.AJOSE.bioUnlock === "function") {
+    var b = document.getElementById("bioBtn");
+    b.style.display = "block";
+    b.addEventListener("click", function(){ try { window.AJOSE.bioUnlock(); } catch(e){} });
+  }
+});
+</script>
+{% endblock %}

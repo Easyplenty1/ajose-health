@@ -1,0 +1,235 @@
+{% extends "portal/base.html" %}
+{% block title %}Sales Reports, {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include 'portal/_doc_logo.html' %}
+<h1 class="page-title">📈 Sales Reports</h1>
+
+<form class="toolbar">
+  <label style="color:var(--gold-soft)">From <input type="date" name="from" value="{{ d_from }}"></label>
+  <label style="color:var(--gold-soft)">To <input type="date" name="to" value="{{ d_to }}"></label>
+  <button class="btn btn-primary">Run</button>
+</form>
+
+<!-- Quick date range buttons -->
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 14px">
+  {% set today = d_to %}
+  <a class="btn btn-secondary" style="padding:5px 12px;font-size:12px"
+     href="?from={{ today }}&to={{ today }}">📆 Today</a>
+  <a class="btn btn-secondary" style="padding:5px 12px;font-size:12px"
+     href="?from={{ (d_to|string)[:8] }}01&to={{ today }}">📅 This month</a>
+  <a class="btn btn-secondary" style="padding:5px 12px;font-size:12px"
+     href="?from={{ (d_to|string)[:4] }}-01-01&to={{ today }}">📅 This year</a>
+  <a class="btn btn-secondary" style="padding:5px 12px;font-size:12px"
+     href="?from=2000-01-01&to={{ today }}">🕰 ALL TIME (incl. AJOSE)</a>
+</div>
+
+<!-- Summary KPIs -->
+<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
+  <div class="kpi kpi-orders">
+    <div class="kpi-value">{{ rows|length }}</div>
+    <div class="kpi-label">RECEIPTS</div>
+  </div>
+  <div class="kpi kpi-revenue">
+    <div class="kpi-value">{{ total| portal_money }}</div>
+    <div class="kpi-label">GRAND TOTAL</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#10B981,#065F46)">
+    <div class="kpi-value">{{ service_total| portal_money }}</div>
+    <div class="kpi-label">💉 SERVICES TOTAL</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#F59E0B,#92400E)">
+    <div class="kpi-value">{{ stock_total| portal_money }}</div>
+    <div class="kpi-label">📦 STOCK TOTAL</div>
+  </div>
+</div>
+
+{% if imported_count > 0 %}
+<!-- AJOSE imports summary -->
+<div class="card" style="border-color:#FBBF24">
+  <div class="card-title" style="background:#78350F;color:#FDE68A">
+    📋 AJOSE imported sales in this date range
+  </div>
+  <div class="card-body" style="display:flex;gap:24px;flex-wrap:wrap;
+                                  align-items:center;font-size:14px">
+    <div><b style="font-size:18px;color:#FDE68A">{{ imported_count }}</b>
+      <span style="color:#FEF3C7"> receipts from old AJOSE</span></div>
+    <div><b style="font-size:18px;color:#FDE68A">{{ imported_total| portal_money }}</b>
+      <span style="color:#FEF3C7"> total revenue (historical)</span></div>
+    <div style="color:#FEF3C7;font-size:12px;flex:1;text-align:right">
+      Imported sales keep their <b>original AJOSE date and time</b>.<br>
+      They're highlighted in yellow in the table below.
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Services breakdown card -->
+{% if service_breakdown %}
+<div class="card">
+  <div class="card-title" style="background:#064E3B;color:#A7F3D0">
+    💉 Services rendered between {{ d_from }} and {{ d_to }}
+  </div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Service</th>
+        <th class="text-center">Times rendered</th>
+        <th class="text-right">Total amount</th>
+      </tr></thead>
+      <tbody>
+      {% for s in service_breakdown %}
+        <tr>
+          <td><b>{{ s.name }}</b></td>
+          <td class="text-center">{{ s.count }}</td>
+          <td class="text-right">{{ s.amount| portal_money }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr style="background:var(--navy-card)">
+          <td><b>Total services</b></td>
+          <td class="text-center"><b>{{ service_breakdown|sum(attribute='count') }}</b></td>
+          <td class="text-right"><b>{{ service_total| portal_money }}</b></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- WEEKLY BREAKDOWN (every week with sales, all-time) -->
+{% if weekly_rows %}
+<div class="card">
+  <div class="card-title">📅 Weekly breakdown, every week in record</div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Week</th>
+        <th class="text-center">Week #</th>
+        <th class="text-right">💉 Services</th>
+        <th class="text-right">📦 Pharmacy</th>
+        <th class="text-right">Total</th>
+        <th class="text-center">Receipts</th>
+      </tr></thead>
+      <tbody>
+      {% for w in weekly_rows %}
+        <tr>
+          <td>
+            <b>{{ w.label }}</b><br>
+            <small style="color:#A1A1AA">Mon {{ w.monday.strftime('%Y-%m-%d') }}
+              → Sun {{ w.sunday.strftime('%Y-%m-%d') }}</small>
+          </td>
+          <td class="text-center">
+            <small>W{{ '%02d' % w.iso_week }}</small><br>
+            <small style="color:#A1A1AA">{{ w.iso_year }}</small>
+          </td>
+          <td class="text-right">{{ w.services| portal_money }}</td>
+          <td class="text-right">{{ w.stock| portal_money }}</td>
+          <td class="text-right">
+            <b style="color:var(--gold)">{{ w.total| portal_money }}</b>
+          </td>
+          <td class="text-center">{{ w.receipts }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr style="background:var(--navy-card)">
+          <td><b>Grand total ({{ weekly_rows|length }} week{{ 's' if weekly_rows|length != 1 }})</b></td>
+          <td></td>
+          <td class="text-right"><b>{{ weekly_rows|sum(attribute='services')| portal_money }}</b></td>
+          <td class="text-right"><b>{{ weekly_rows|sum(attribute='stock')| portal_money }}</b></td>
+          <td class="text-right">
+            <b style="color:var(--gold)">{{ weekly_rows|sum(attribute='total')| portal_money }}</b>
+          </td>
+          <td class="text-center"><b>{{ weekly_rows|sum(attribute='receipts') }}</b></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+<p class="muted" style="font-size:11px;margin:-8px 0 18px">
+  💡 Weeks run Monday → Sunday (ISO standard). Every week with at least one sale
+  is shown, including imported AJOSE history. Newest week is at the top.
+</p>
+{% endif %}
+
+<!-- All receipts -->
+<div class="card">
+  <div class="card-title">🧾 All receipts ({{ rows|length }})</div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Date &amp; Time</th>
+        <th>Source</th>
+        <th>Receipt</th>
+        <th>Type</th>
+        <th>Cashier / Nurse</th>
+        <th>Patient</th>
+        <th>Method</th>
+        <th class="text-right">Total</th>
+        <th class="text-center">Action</th>
+      </tr></thead>
+      <tbody>
+      {% for sale, cashier, patient in rows %}
+        {% set k = sale_kind.get(sale.id, 'mixed') %}
+        {% set imp = is_imported.get(sale.id, false) %}
+        <tr {% if imp %}style="background:rgba(251, 191, 36, 0.10)"{% endif %}>
+          <td>
+            <b>{{ sale.created_at.strftime('%Y-%m-%d') }}</b><br>
+            <small style="color:#A1A1AA">{{ sale.created_at.strftime('%H:%M:%S') }}</small>
+          </td>
+          <td>
+            {% if imp %}
+              <span style="background:#FBBF24;color:#451a03;padding:2px 8px;
+                           border-radius:10px;font-size:11px;font-weight:700">
+                📋 AJOSE
+              </span>
+            {% else %}
+              <span style="background:#10B981;color:white;padding:2px 8px;
+                           border-radius:10px;font-size:11px;font-weight:700">
+                🆕 NEW
+              </span>
+            {% endif %}
+          </td>
+          <td><code>{{ sale.receipt_no }}</code></td>
+          <td>
+            {% if k == 'service' %}
+              <span style="background:#10B981;color:white;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">💉 SERVICE</span>
+            {% elif k == 'stock' %}
+              <span style="background:#F59E0B;color:#451a03;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">📦 STOCK</span>
+            {% else %}
+              <span style="background:#7C3AED;color:white;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">🔀 MIXED</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if cashier %}
+              {{ cashier }}
+            {% elif sale.legacy_cashier_name %}
+              <span style="color:#FDE68A">{{ sale.legacy_cashier_name }}</span>
+              <small style="color:#A1A1AA">(from AJOSE)</small>
+            {% else %}
+              <span style="color:#71717A"></span>
+            {% endif %}
+          </td>
+          <td>{{ patient or 'n/a' }}</td>
+          <td>{{ sale.payment_method }}</td>
+          <td class="text-right"><b>{{ sale.total| portal_money }}</b></td>
+          <td class="text-center" style="white-space:nowrap">
+            <a class="btn btn-info" style="padding:4px 10px"
+               href="{{ url_for('portal_pos.receipt', sid=sale.id) }}"
+               target="_blank">🖨 Re-print</a>
+            <a class="btn" style="padding:4px 10px;background:#c0392b;color:#fff"
+               href="{{ url_for('portal_pos.return_goods', sid=sale.id) }}">↩ Return</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="muted text-center" style="padding:24px">
+          No receipts in this date range. Try clicking <b>🕰 ALL TIME</b>
+          above to see your full history including AJOSE imports.
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

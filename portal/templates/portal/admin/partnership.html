@@ -1,0 +1,729 @@
+{% extends "portal/base.html" %}
+{% block title %}Partnership, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">🤝 Partnership & Profit Sharing</h1>
+
+<!-- ═══ HOW IT WORKS (collapsible explainer) ═══ -->
+<details class="card" style="margin-bottom:18px">
+  <summary style="cursor:pointer;padding:12px 16px;font-weight:700;
+                  background:var(--navy-card);color:var(--gold)">
+    📖 How the split works (tap to read)
+  </summary>
+  <div class="card-body" style="font-size:13px;line-height:1.7">
+    <p><b>Always share net profit, not gross revenue.</b> Net profit is what's
+    left after all expenses (rent, salaries, materials, utilities, loans, taxes)
+    are deducted.</p>
+    <p><b>Two-stage split:</b></p>
+    <ul style="margin-left:18px">
+      <li><b>Stage 1:</b> The owner takes 50% of net profit as founder/owner share.</li>
+      <li><b>Stage 2:</b> The other 50% is divided among capital partners by their capital ratio.</li>
+    </ul>
+    <p style="background:var(--navy-card);padding:10px;border-radius:6px">
+      <b>Formula:</b><br>
+      Partner's share = (Their capital ÷ Total partner capital) × (50% of net profit)
+    </p>
+    <p style="color:#FDE68A;font-size:12px">
+      ⚠ One caution: a flat 50% to the owner should be clearly justified by the
+      owner's role (founding, management, brand, risk) so all partners accept it
+      willingly. Put everything in writing, owner's role, accounting period,
+      loss-sharing rule, reinvestment, capital contributions, and exit terms.
+    </p>
+  </div>
+</details>
+
+<div class="two-col">
+  <!-- ═══ LEFT: PARTNERS LIST ═══ -->
+  <div>
+    <div class="card">
+      <div class="card-title">👥 Capital Partners</div>
+      <div class="card-body" style="padding:0">
+        <table class="compact">
+          <thead><tr>
+            <th>Name</th><th class="text-right">Capital</th>
+            <th class="text-center">Role</th><th></th>
+          </tr></thead>
+          <tbody>
+          {% for p in partners %}
+            <tr>
+              <td><b>{{ p.name }}</b>{% if p.phone %}<br><small class="muted">{{ p.phone }}</small>{% endif %}</td>
+              <td class="text-right">{{ p.capital| portal_money }}</td>
+              <td class="text-center">
+                {% if p.is_owner %}
+                  <span style="background:var(--gold);color:var(--navy-darker);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">OWNER</span>
+                {% else %}
+                  <span style="font-size:11px;color:#9CA3AF">Partner</span>
+                {% endif %}
+              </td>
+              <td style="white-space:nowrap">
+                <button type="button" class="btn btn-info" style="padding:3px 8px;font-size:12px"
+                        data-edit-url="{{ url_for('portal_admin.partner_edit', pid=p.id) }}"
+                        data-name="{{ p.name|e }}"
+                        data-capital="{{ p.capital }}"
+                        data-owner="{{ 'true' if p.is_owner else 'false' }}"
+                        data-phone="{{ (p.phone or '')|e }}"
+                        data-note="{{ (p.note or '')|e }}"
+                        data-joined="{{ p.joined_date or '' }}"
+                        onclick="editPartner(this)">✏ Edit</button>
+                <button type="button" class="btn btn-danger" style="padding:3px 8px;font-size:12px"
+                        onclick="if(confirm('Remove partner {{ p.name|e }}? This cannot be undone.')) document.getElementById('delpartner{{ p.id }}').submit();">🗑 Delete</button>
+                <form id="delpartner{{ p.id }}" method="post" style="display:none"
+                      action="{{ url_for('portal_admin.partner_delete', pid=p.id) }}"></form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted text-center" style="padding:18px">
+              No partners yet. Add the first one below.
+            </td></tr>
+          {% endfor %}
+          </tbody>
+          {% if partners %}
+          <tfoot>
+            <tr style="background:var(--navy-card)">
+              <td><b>Total partner capital</b></td>
+              <td class="text-right"><b>{{ total_capital| portal_money }}</b></td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+
+    <!-- ADD / EDIT PARTNER FORM -->
+    <div class="card">
+      <div class="card-title" id="partnerFormTitle">➕ Add a partner</div>
+      <div class="card-body">
+        <form method="post" id="partnerForm"
+              action="{{ url_for('portal_admin.partner_new') }}" data-no-autorefresh>
+          <div class="form-grid">
+            <div><label>Name *</label><input name="name" id="pf_name" required></div>
+            <div><label>Capital contributed (₦)</label>
+              <input type="number" step="0.01" min="0" name="capital" id="pf_capital" value="0"></div>
+            <div><label>Phone</label><input name="phone" id="pf_phone"></div>
+            <div><label>Date contributed</label>
+              <input type="date" name="joined_date" id="pf_joined"></div>
+            <div style="grid-column:span 2">
+              <label style="display:flex;gap:8px;align-items:center">
+                <input type="checkbox" name="is_owner" value="yes" id="pf_owner" style="width:auto">
+                This is the OWNER (founder). Tick if they also put in capital.
+              </label>
+            </div>
+            <div style="grid-column:span 2"><label>Note</label>
+              <input name="note" id="pf_note" placeholder="optional"></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="pf_cancel"
+                    style="display:none" onclick="resetPartnerForm()">Cancel edit</button>
+            <button class="btn btn-primary" id="pf_submit">➕ Add partner</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ RIGHT: PROFIT SPLIT CALCULATOR ═══ -->
+  <div>
+    <div class="card" style="border-color:#10B981">
+      <div class="card-title" style="background:#064E3B;color:#A7F3D0">
+        🧮 Profit Split Calculator
+      </div>
+      <div class="card-body">
+        <form method="post" data-no-autorefresh>
+          <input type="hidden" name="action" value="calculate">
+
+          <!-- Profit source toggle -->
+          <div class="form-row">
+            <label>Net profit source</label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">
+              <label style="display:flex;gap:6px;align-items:center">
+                <input type="radio" name="profit_source" value="manual" checked
+                       style="width:auto" onchange="toggleSource()"> Type net profit manually
+              </label>
+              <label style="display:flex;gap:6px;align-items:center">
+                <input type="radio" name="profit_source" value="auto"
+                       style="width:auto" onchange="toggleSource()"> Auto from system sales
+              </label>
+            </div>
+          </div>
+
+          <!-- Manual profit -->
+          <div id="manualBox" class="form-row">
+            <label>Net profit (₦), after ALL expenses</label>
+            <input type="number" step="0.01" name="net_profit"
+                   value="{{ form_vals.net_profit }}"
+                   placeholder="e.g. 2000000">
+          </div>
+
+          <!-- Auto profit -->
+          <div id="autoBox" style="display:none">
+            <div class="form-grid">
+              <div><label>From date</label><input type="date" name="from" value="{{ form_vals.from }}"></div>
+              <div><label>To date</label><input type="date" name="to" value="{{ form_vals.to }}"></div>
+            </div>
+            <div class="form-row">
+              <label>Total expenses for the period (₦)</label>
+              <input type="number" step="0.01" name="expenses" value="{{ form_vals.expenses or 0 }}"
+                     placeholder="rent + salaries + materials + utilities + taxes…">
+            </div>
+            <p class="muted" style="font-size:12px">
+              System will pull total sales revenue for the date range, then
+              subtract your expenses to get net profit.
+            </p>
+          </div>
+
+          <hr style="border-color:var(--border);margin:14px 0">
+
+          <div class="form-grid">
+            <div><label>Owner founder share (%)</label>
+              <input type="number" step="0.1" min="0" max="100" name="owner_pct"
+                     value="{{ form_vals.owner_pct }}"></div>
+            <div><label>Reinvest / retain (%)</label>
+              <input type="number" step="0.1" min="0" max="100" name="reinvest_pct"
+                     value="{{ form_vals.reinvest_pct }}"></div>
+          </div>
+
+          <div class="form-row">
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px">
+              <input type="checkbox" name="owner_capital_included" value="yes"
+                     style="width:auto"
+                     {% if form_vals.owner_capital_included %}checked{% endif %}>
+              Owner also earns a capital slice (if owner contributed capital)
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>Period label (for saving)</label>
+            <input name="period_label" value="{{ form_vals.period_label }}"
+                   placeholder="e.g. May 2026, Q2 2026">
+          </div>
+
+          <div class="form-actions" style="flex-wrap:wrap;gap:8px">
+            <button class="btn btn-primary" name="save_record" value="no">
+              🧮 Calculate
+            </button>
+            <button class="btn btn-success" name="save_record" value="yes">
+              💾 Calculate &amp; Save to history
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    {% if result %}
+    <div class="card" style="border-color:{% if result.is_loss %}#DC2626{% else %}var(--gold){% endif %}">
+      <div class="card-title" style="{% if result.is_loss %}background:#7F1D1D;color:#FECACA{% else %}background:#3a2e0a;color:var(--gold){% endif %}">
+        {% if result.is_loss %}⚠ LOSS DISTRIBUTION{% else %}💰 Split Result{% endif %}
+      </div>
+      <div class="card-body">
+        {% if result.is_loss %}
+          <p style="color:#FECACA;font-size:13px;margin-bottom:10px">
+            ⚠ This period is a <b>LOSS</b> ({{ result.net_profit| portal_money }}).
+            The figures below show how the loss is shared using the same
+            rules. Make sure your written agreement says partners share
+            losses this way.
+          </p>
+        {% endif %}
+
+        <table class="compact">
+          <tbody>
+            <tr><td>Net profit{% if result.is_loss %} (loss){% endif %}</td>
+                <td class="text-right"><b>{{ result.net_profit| portal_money }}</b></td></tr>
+            {% if result.reinvest_pct > 0 %}
+            <tr><td>Retained for reinvestment ({{ result.reinvest_pct }}%)</td>
+                <td class="text-right">− {{ result.retained| portal_money }}</td></tr>
+            <tr><td>Distributable profit</td>
+                <td class="text-right"><b>{{ result.distributable| portal_money }}</b></td></tr>
+            {% endif %}
+            <tr style="background:var(--navy-card)">
+              <td>👑 Owner founder share ({{ result.owner_pct }}%)</td>
+              <td class="text-right"><b>{{ result.owner_founder_share| portal_money }}</b></td>
+            </tr>
+            {% if result.owner_capital_included and result.owner_capital_slice > 0 %}
+            <tr>
+              <td>👑 Owner capital slice (from pool)</td>
+              <td class="text-right">{{ result.owner_capital_slice| portal_money }}</td>
+            </tr>
+            <tr style="background:var(--navy-card)">
+              <td><b>👑 Owner TOTAL</b></td>
+              <td class="text-right"><b style="color:var(--gold)">{{ result.owner_total| portal_money }}</b></td>
+            </tr>
+            {% endif %}
+            <tr><td>Partner pool ({{ (100 - result.owner_pct)|round(1) }}%)</td>
+                <td class="text-right"><b>{{ result.partner_pool| portal_money }}</b></td></tr>
+          </tbody>
+        </table>
+
+        <div style="margin-top:14px">
+          <b style="font-size:13px">Partner shares (by capital ratio):</b>
+          <table class="compact" style="margin-top:6px">
+            <thead><tr>
+              <th>Partner</th><th class="text-right">Capital</th>
+              <th class="text-center">Ratio</th><th class="text-right">Share</th>
+            </tr></thead>
+            <tbody>
+            {% for r in result.rows %}
+              <tr>
+                <td>{{ r.name }}{% if r.is_owner %} 👑{% endif %}</td>
+                <td class="text-right">{{ r.capital| portal_money }}</td>
+                <td class="text-center">{{ r.ratio_pct|round(1) }}%</td>
+                <td class="text-right"><b>{{ r.amount| portal_money }}</b></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="muted text-center">
+                No capital partners to share the pool. Add partners with capital.
+              </td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr style="background:var(--navy-card)">
+                <td><b>Total</b></td>
+                <td class="text-right"><b>{{ result.total_capital| portal_money }}</b></td>
+                <td class="text-center">100%</td>
+                <td class="text-right"><b>{{ result.partner_pool| portal_money }}</b></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══ RISK FUND ═══ -->
+<div class="card" style="margin-top:18px;border-color:#DC2626">
+  <div class="card-title" style="background:#7F1D1D;color:#FECACA">
+    🛡 Risk Fund, set aside before profit is split (affects everyone, owner included)
+  </div>
+  <div class="card-body">
+    <!-- Fund balance summary -->
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+      <div class="kpi" style="background:linear-gradient(180deg,#10B981,#065F46)">
+        <div class="kpi-value">{{ risk_fund.set_aside| portal_money }}</div>
+        <div class="kpi-label">TOTAL SET ASIDE</div>
+      </div>
+      <div class="kpi" style="background:linear-gradient(180deg,#F59E0B,#92400E)">
+        <div class="kpi-value">{{ risk_fund.withdrawn| portal_money }}</div>
+        <div class="kpi-label">TOTAL WITHDRAWN</div>
+      </div>
+      <div class="kpi" style="background:linear-gradient(180deg,#DC2626,#7F1D1D)">
+        <div class="kpi-value">{{ risk_fund.balance| portal_money }}</div>
+        <div class="kpi-label">CURRENT FUND BALANCE</div>
+      </div>
+    </div>
+
+    <p style="font-size:12px;color:#FECACA;margin-bottom:12px">
+      Money set aside for risk is subtracted from net profit <b>before</b> the
+      owner's 50% and the partners' shares are calculated, so everyone shares
+      the risk equally. Withdraw from the fund when you need it to cover a real
+      loss or emergency.
+    </p>
+
+    <div class="two-col">
+      <!-- Set aside form -->
+      <div>
+        <form method="post" action="{{ url_for('portal_admin.risk_set_aside') }}" data-no-autorefresh>
+          <div class="card-title" style="font-size:13px">➕ Set aside for risk</div>
+          <div class="form-grid">
+            <div><label>Date</label><input type="date" name="entry_date" value="{{ today }}"></div>
+            <div><label>Amount (₦)</label><input type="number" step="0.01" min="0" name="amount" required></div>
+          </div>
+          <div class="form-row"><label>Which period?</label>
+            <input name="period_label" placeholder="e.g. May 2026"></div>
+          <div class="form-row"><label>Note / reason</label>
+            <input name="note" placeholder="optional"></div>
+          <div class="form-actions">
+            <button class="btn btn-success">💾 Set aside</button>
+          </div>
+        </form>
+      </div>
+      <!-- Withdraw form -->
+      <div>
+        <form method="post" action="{{ url_for('portal_admin.risk_withdraw') }}" data-no-autorefresh>
+          <div class="card-title" style="font-size:13px">➖ Withdraw from fund</div>
+          <div class="form-grid">
+            <div><label>Date</label><input type="date" name="entry_date" value="{{ today }}"></div>
+            <div><label>Amount (₦)</label><input type="number" step="0.01" min="0" name="amount" required></div>
+          </div>
+          <div class="form-row"><label>Reason (required)</label>
+            <input name="note" placeholder="e.g. Covered May loss / Emergency repair" required></div>
+          <div class="form-actions">
+            <button class="btn btn-warn">💸 Withdraw</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Risk log -->
+    {% if risk_log %}
+    <div style="margin-top:14px">
+      <b style="font-size:13px">📋 Risk Fund history</b>
+      <table class="compact" style="margin-top:6px">
+        <thead><tr>
+          <th>Date</th><th>Type</th><th>Period</th><th>Note</th>
+          <th class="text-right">Amount</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for e in risk_log %}
+          <tr>
+            <td>{{ e.entry_date }}</td>
+            <td>
+              {% if e.kind == 'SET_ASIDE' %}
+                <span style="color:#34D399">➕ Set aside</span>
+              {% else %}
+                <span style="color:#FBBF24">➖ Withdraw</span>
+              {% endif %}
+            </td>
+            <td>{{ e.period_label or 'n/a' }}</td>
+            <td>{{ e.note or 'n/a' }}</td>
+            <td class="text-right"><b>{{ e.amount| portal_money }}</b></td>
+            <td>
+              <button type="button" class="btn btn-danger" style="padding:2px 7px;font-size:11px"
+                      onclick="if(confirm('Delete this risk entry?')) document.getElementById('delrisk{{ e.id }}').submit();">🗑</button>
+              <form id="delrisk{{ e.id }}" method="post" style="display:none"
+                    action="{{ url_for('portal_admin.risk_delete', rid=e.id) }}"></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══ EXPENSES LOG ═══ -->
+<div class="card" style="margin-top:18px;border-color:#0EA5E9">
+  <div class="card-title" style="background:#075985;color:#BAE6FD">
+    🧾 Expenses Log, for accurate net profit
+  </div>
+  <div class="card-body">
+    <p style="font-size:12px;color:#BAE6FD;margin-bottom:12px">
+      Record each real cost (rent, salaries, materials, utilities…). When you
+      log expenses, they're used to compute net profit for the period instead
+      of the fixed estimate, making every split accurate.
+      Total logged so far: <b>{{ expense_total| portal_money }}</b>.
+    </p>
+
+    <form method="post" action="{{ url_for('portal_admin.expense_new') }}" data-offline data-offline-label="Expense"
+          class="toolbar" data-no-autorefresh>
+      <label style="color:var(--gold-soft)">Date
+        <input type="date" name="spent_on" value="{{ today }}"></label>
+      <label style="color:var(--gold-soft)">Category
+        <select name="category">
+          <option>Rent</option><option>Salaries</option>
+          <option>Utilities</option><option>Materials</option>
+          <option>Stock purchase</option><option>Transport</option>
+          <option>Maintenance</option><option>Tax</option>
+          <option>Loan repayment</option><option selected>Other</option>
+        </select></label>
+      <label style="color:var(--gold-soft)">Amount (₦)
+        <input type="number" step="0.01" min="0" name="amount" required></label>
+      <label style="color:var(--gold-soft)">Note
+        <input name="note" placeholder="optional"></label>
+      <button class="btn btn-primary">➕ Add expense</button>
+    </form>
+
+    {% if expenses %}
+    <table class="compact" style="margin-top:12px">
+      <thead><tr>
+        <th>Date</th><th>Category</th><th>Note</th>
+        <th class="text-right">Amount</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for e in expenses %}
+        <tr>
+          <td>{{ e.spent_on }}</td>
+          <td>{{ e.category }}</td>
+          <td>{{ e.note or 'n/a' }}</td>
+          <td class="text-right"><b>{{ e.amount| portal_money }}</b></td>
+          <td>
+            <button type="button" class="btn btn-danger" style="padding:2px 7px;font-size:11px"
+                    onclick="if(confirm('Delete this expense?')) document.getElementById('delexp{{ e.id }}').submit();">🗑</button>
+            <form id="delexp{{ e.id }}" method="post" style="display:none"
+                  action="{{ url_for('portal_admin.expense_delete', eid=e.id) }}"></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══ EXPORT PANEL ═══ -->
+<div class="card" style="margin-top:18px;border-color:#7C3AED">
+  <div class="card-title" style="background:#2E1065;color:#DDD6FE">
+    📤 Export Partnership Report
+  </div>
+  <div class="card-body">
+    <p style="font-size:13px;color:#DDD6FE;margin-bottom:12px">
+      Pick the sections you want, choose the period, then click a format.
+      The report includes a clinic letterhead and signature lines for the
+      owner and each partner.
+    </p>
+
+    <form id="exportForm" data-no-autorefresh>
+      <!-- Section checkboxes -->
+      <div class="form-row">
+        <label style="font-weight:700">Include these sections:</label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="capital" checked style="width:auto"> 💰 Each partner's capital</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="gross" checked style="width:auto"> 📈 Gross profit / revenue</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="expenses" checked style="width:auto"> 🧾 Expenses</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="net" checked style="width:auto"> 💵 Net profit / loss</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="entitlements" checked style="width:auto"> 🤝 Entitlements / loss share</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="exp-sec" value="method" checked style="width:auto"> 📖 How the split works</label>
+        </div>
+      </div>
+
+      <!-- Period choice -->
+      <div class="form-row">
+        <label style="font-weight:700">Period to cover:</label>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;align-items:center">
+          <label style="display:flex;gap:6px;align-items:center">
+            <input type="radio" name="exp_mode" value="all4" checked style="width:auto" onchange="expToggleRange()">
+            All four (today + week + month + year)
+          </label>
+          <label style="display:flex;gap:6px;align-items:center">
+            <input type="radio" name="exp_mode" value="range" style="width:auto" onchange="expToggleRange()">
+            Custom range:
+          </label>
+          <span id="expRangeBox" style="display:none;gap:8px;align-items:center">
+            <input type="date" id="exp_cf"> <span style="color:#9CA3AF">→</span> <input type="date" id="exp_ct">
+          </span>
+        </div>
+      </div>
+
+      <!-- Format buttons -->
+      <div class="form-actions" style="gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-danger" style="padding:10px 20px"
+                onclick="doExport('pdf')">📄 Export PDF</button>
+        <button type="button" class="btn btn-success" style="padding:10px 20px"
+                onclick="doExport('xlsx')">📊 Export Excel</button>
+        <button type="button" class="btn btn-info" style="padding:10px 20px"
+                onclick="doExport('docx')">📝 Export Word</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ═══ LIVE PER-PERIOD ENTITLEMENTS (auto from market) ═══ -->
+<div class="card" style="margin-top:18px;border-color:#10B981">
+  <div class="card-title" style="background:#064E3B;color:#A7F3D0">
+    📊 Live Profit Entitlement, based on actual sales
+  </div>
+  <div class="card-body">
+    <p style="font-size:12px;color:#A7F3D0;margin-bottom:12px">
+      Net profit = sales revenue − cost of goods − operating expenses.
+      Set your daily/monthly expenses and cost-of-goods toggle in
+      <a href="{{ url_for('portal_admin.settings') }}" style="color:#FDE68A">⚙ Settings</a>.
+      Owner takes 50%; partners share the rest by capital ratio.
+    </p>
+
+    <div class="period-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="btn btn-secondary period-tab active" data-period="today" onclick="showPeriod('today')">📆 Today</button>
+      <button class="btn btn-secondary period-tab" data-period="week" onclick="showPeriod('week')">📅 This Week</button>
+      <button class="btn btn-secondary period-tab" data-period="month" onclick="showPeriod('month')">🗓 This Month</button>
+      <button class="btn btn-secondary period-tab" data-period="year" onclick="showPeriod('year')">📈 This Year</button>
+    </div>
+
+    {% for key, label in [('today','Today'), ('week','This Week'), ('month','This Month'), ('year','This Year')] %}
+      {% set pr = periods[key] %}
+      <div class="period-panel" id="panel-{{ key }}" style="display:{{ 'block' if key=='today' else 'none' }}">
+        <!-- profit summary line -->
+        <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;
+                    padding:10px;background:var(--navy-card);border-radius:6px;
+                    margin-bottom:10px">
+          <div>Revenue: <b>{{ pr.np.revenue| portal_money }}</b></div>
+          {% if pr.np.subtract_cogs %}<div>− Cost of goods: <b>{{ pr.np.cogs| portal_money }}</b></div>{% endif %}
+          <div>− Expenses ({{ pr.np.n_days }}d): <b>{{ pr.np.opex| portal_money }}</b></div>
+          {% if pr.np.risk > 0 %}<div>− 🛡 Risk set aside: <b>{{ pr.np.risk| portal_money }}</b></div>{% endif %}
+          <div style="flex:1;text-align:right">
+            Net {{ 'LOSS' if pr.is_loss else 'profit' }}:
+            <b style="color:{{ '#FCA5A5' if pr.is_loss else 'var(--gold)' }};font-size:15px">
+              {{ pr.net_profit| portal_money }}
+            </b>
+          </div>
+        </div>
+
+        {% if pr.is_loss %}
+          <p style="font-size:12px;color:#FCA5A5;margin-bottom:8px">
+            ⚠ {{ label }} is a LOSS. Figures below show how the loss is shared
+            (negative = each partner's portion of the loss).
+          </p>
+        {% endif %}
+
+        <table class="compact">
+          <thead><tr>
+            <th>Who</th><th class="text-center">Capital ratio</th>
+            <th class="text-right">{{ 'Loss share' if pr.is_loss else 'Entitlement' }}</th>
+          </tr></thead>
+          <tbody>
+            <tr style="background:var(--navy-card)">
+              <td>👑 Owner (founder {{ pr.owner_pct }}%)</td>
+              <td class="text-center"></td>
+              <td class="text-right"><b style="color:var(--gold)">{{ pr.owner_total| portal_money }}</b></td>
+            </tr>
+            {% for r in pr.rows %}
+              {% if not r.is_owner %}
+              <tr>
+                <td>{{ r.name }}</td>
+                <td class="text-center">{{ r.ratio_pct|round(1) }}%</td>
+                <td class="text-right"><b>{{ r.amount| portal_money }}</b></td>
+              </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══ CUSTOM RANGE ENTITLEMENT ═══ -->
+<div class="card" style="margin-top:18px">
+  <div class="card-title">🔎 Custom date-range entitlement</div>
+  <div class="card-body">
+    <form method="get" class="toolbar" data-no-autorefresh>
+      <label style="color:var(--gold-soft)">From <input type="date" name="cf" value="{{ custom.from if custom else '' }}" required></label>
+      <label style="color:var(--gold-soft)">To <input type="date" name="ct" value="{{ custom.to if custom else '' }}" required></label>
+      <button class="btn btn-primary">Calculate entitlement</button>
+    </form>
+
+    {% if custom %}
+      <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;
+                  padding:10px;background:var(--navy-card);border-radius:6px;
+                  margin:12px 0 10px">
+        <div>Revenue: <b>{{ custom.np.revenue| portal_money }}</b></div>
+        {% if custom.np.subtract_cogs %}<div>− Cost of goods: <b>{{ custom.np.cogs| portal_money }}</b></div>{% endif %}
+        <div>− Expenses ({{ custom.np.n_days }}d): <b>{{ custom.np.opex| portal_money }}</b></div>
+        {% if custom.np.risk > 0 %}<div>− 🛡 Risk set aside: <b>{{ custom.np.risk| portal_money }}</b></div>{% endif %}
+        <div style="flex:1;text-align:right">
+          Net {{ 'LOSS' if custom.is_loss else 'profit' }}:
+          <b style="color:{{ '#FCA5A5' if custom.is_loss else 'var(--gold)' }};font-size:15px">{{ custom.net_profit| portal_money }}</b>
+        </div>
+      </div>
+      <table class="compact">
+        <thead><tr>
+          <th>Who</th><th class="text-center">Capital ratio</th>
+          <th class="text-right">{{ 'Loss share' if custom.is_loss else 'Entitlement' }}</th>
+        </tr></thead>
+        <tbody>
+          <tr style="background:var(--navy-card)">
+            <td>👑 Owner (founder {{ custom.owner_pct }}%)</td>
+            <td class="text-center"></td>
+            <td class="text-right"><b style="color:var(--gold)">{{ custom.owner_total| portal_money }}</b></td>
+          </tr>
+          {% for r in custom.rows %}
+            {% if not r.is_owner %}
+            <tr>
+              <td>{{ r.name }}</td>
+              <td class="text-center">{{ r.ratio_pct|round(1) }}%</td>
+              <td class="text-right"><b>{{ r.amount| portal_money }}</b></td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ═══ SAVED HISTORY ═══ -->
+{% if history %}
+<div class="card" style="margin-top:18px">
+  <div class="card-title">🗂 Saved profit-split history</div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Period</th><th>Saved</th>
+        <th class="text-right">Net profit</th>
+        <th class="text-center">Owner %</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr>
+          <td><b>{{ h.period_label }}</b>
+            {% if h.period_from %}<br><small class="muted">{{ h.period_from }} → {{ h.period_to }}</small>{% endif %}
+          </td>
+          <td><small>{{ h.created_at| portal_dt }}</small></td>
+          <td class="text-right">{{ h.net_profit| portal_money }}</td>
+          <td class="text-center">{{ h.owner_pct }}%</td>
+          <td>
+            <button type="button" class="btn btn-danger" style="padding:3px 8px;font-size:12px"
+                    onclick="if(confirm('Delete saved split {{ h.period_label|e }}?')) document.getElementById('delshare{{ h.id }}').submit();">🗑</button>
+            <form id="delshare{{ h.id }}" method="post" style="display:none"
+                  action="{{ url_for('portal_admin.profit_share_delete', rid=h.id) }}"></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<script>
+function toggleSource() {
+  const auto = document.querySelector('input[name=profit_source]:checked').value === 'auto';
+  document.getElementById('autoBox').style.display = auto ? 'block' : 'none';
+  document.getElementById('manualBox').style.display = auto ? 'none' : 'block';
+}
+function editPartner(btn) {
+  const f = document.getElementById('partnerForm');
+  f.action = btn.getAttribute('data-edit-url');   // exact URL, no guessing
+  document.getElementById('pf_name').value   = btn.getAttribute('data-name') || '';
+  document.getElementById('pf_capital').value = btn.getAttribute('data-capital') || '0';
+  document.getElementById('pf_phone').value  = btn.getAttribute('data-phone') || '';
+  document.getElementById('pf_note').value   = btn.getAttribute('data-note') || '';
+  document.getElementById('pf_joined').value = btn.getAttribute('data-joined') || '';
+  document.getElementById('pf_owner').checked = btn.getAttribute('data-owner') === 'true';
+  document.getElementById('partnerFormTitle').textContent =
+    '✏ Edit partner: ' + (btn.getAttribute('data-name') || '');
+  document.getElementById('pf_submit').textContent = '💾 Save changes';
+  document.getElementById('pf_cancel').style.display = 'inline-block';
+  const f2 = document.getElementById('partnerForm');
+  window.scrollTo({ top: f2.getBoundingClientRect().top + window.scrollY - 100,
+                    behavior: 'smooth' });
+}
+function resetPartnerForm() {
+  const f = document.getElementById('partnerForm');
+  f.reset();
+  f.action = "{{ url_for('portal_admin.partner_new') }}";
+  document.getElementById('partnerFormTitle').textContent = '➕ Add a partner';
+  document.getElementById('pf_submit').textContent = '➕ Add partner';
+  document.getElementById('pf_cancel').style.display = 'none';
+}
+function showPeriod(key) {
+  ['today','week','month','year'].forEach(k => {
+    const panel = document.getElementById('panel-' + k);
+    if (panel) panel.style.display = (k === key) ? 'block' : 'none';
+  });
+  document.querySelectorAll('.period-tab').forEach(t => {
+    t.classList.toggle('active', t.getAttribute('data-period') === key);
+  });
+}
+function expToggleRange() {
+  const range = document.querySelector('input[name=exp_mode]:checked').value === 'range';
+  document.getElementById('expRangeBox').style.display = range ? 'inline-flex' : 'none';
+}
+function doExport(fmt) {
+  const secs = [...document.querySelectorAll('.exp-sec:checked')].map(c => c.value);
+  if (secs.length === 0) { alert('Pick at least one section to include.'); return; }
+  const mode = document.querySelector('input[name=exp_mode]:checked').value;
+  let url = "{{ url_for('portal_admin.partnership_export', fmt='FMT') }}".replace('FMT', fmt);
+  const params = new URLSearchParams();
+  params.set('sections', secs.join(','));
+  params.set('mode', mode);
+  if (mode === 'range') {
+    const cf = document.getElementById('exp_cf').value;
+    const ct = document.getElementById('exp_ct').value;
+    if (!cf || !ct) { alert('Pick both From and To dates for the custom range.'); return; }
+    params.set('cf', cf); params.set('ct', ct);
+  }
+  window.location = url + '?' + params.toString();
+}
+</script>
+{% endblock %}

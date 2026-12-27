@@ -1,0 +1,156 @@
+{% extends "portal/base.html" %}
+{% block title %}Vitals, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width:1000px">
+  <h2 style="color:var(--gold);margin-top:0">🩺 Vitals, Visit #{{ visit.id }}</h2>
+
+  <div style="background:var(--navy-card-2);padding:10px 14px;border-radius:6px;margin-bottom:14px">
+    <div style="color:var(--gold);font-size:15px;font-weight:700">
+      {{ visit.patient.full_name }} ({{ visit.patient.patient_code }})
+    </div>
+    <div class="muted" style="font-size:12px">
+      {% if visit.patient.computed_age is not none %}{{ visit.patient.computed_age }} yrs · {% endif %}
+      {{ visit.patient.sex or '-' }} ·
+      {{ visit.patient.phone or 'no phone' }}
+    </div>
+    {% if visit.patient.has_allergy_alert %}
+      <div style="margin-top:8px;background:#7F1D1D;color:#FECACA;padding:6px 10px;
+                  border-radius:5px;font-weight:700;border-left:4px solid #DC2626">
+        ⚠ ALLERGIES: {{ visit.patient.allergies }}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if vitals %}
+    <p class="muted" style="font-size:12px">
+      Last reading: {{ vitals.taken_at| portal_dt }}, pre-filled below.
+    </p>
+  {% endif %}
+
+  <form method="post" data-offline data-offline-label="Vitals">
+    <!-- ─── TRIAGE ─── -->
+    <h3 style="color:var(--gold-soft);margin:8px 0 6px;font-size:14px;
+               border-bottom:1px solid var(--gold);padding-bottom:4px">🚨 Triage</h3>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label>Triage level</label>
+        <select name="triage_level">
+          <option value=""></option>
+          <option {% if vitals and vitals.triage_level=='Emergency' %}selected{% endif %}>Emergency</option>
+          <option {% if vitals and vitals.triage_level=='Urgent' %}selected{% endif %}>Urgent</option>
+          <option {% if vitals and vitals.triage_level=='Routine' %}selected{% endif %}>Routine</option>
+        </select>
+      </div>
+      <div><label>Mode of arrival</label>
+        <select name="arrival_mode">
+          <option value=""></option>
+          <option {% if vitals and vitals.arrival_mode=='Walk-in' %}selected{% endif %}>Walk-in</option>
+          <option {% if vitals and vitals.arrival_mode=='Referral' %}selected{% endif %}>Referral</option>
+          <option {% if vitals and vitals.arrival_mode=='Ambulance' %}selected{% endif %}>Ambulance</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ─── CORE VITALS ─── -->
+    <h3 style="color:var(--gold-soft);margin:14px 0 6px;font-size:14px;
+               border-bottom:1px solid var(--gold);padding-bottom:4px">📊 Core vitals</h3>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+      <div><label>Temperature (°C)</label>
+        <input name="temperature" type="number" step="0.1"
+               value="{{ vitals.temperature if vitals and vitals.temperature else '' }}"></div>
+      <div><label>Blood pressure</label>
+        <input name="blood_pressure" placeholder="120/80"
+               value="{{ vitals.blood_pressure if vitals else '' }}"></div>
+      <div><label>Pulse (bpm)</label>
+        <input name="pulse" type="number" min="0"
+               value="{{ vitals.pulse if vitals and vitals.pulse else '' }}"></div>
+      <div><label>Resp. rate (br/min)</label>
+        <input name="respiratory_rate" type="number" min="0"
+               value="{{ vitals.respiratory_rate if vitals and vitals.respiratory_rate else '' }}"></div>
+    </div>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+      <div><label>SpO₂ (%)</label>
+        <input name="spo2" type="number" min="0" max="100"
+               value="{{ vitals.spo2 if vitals and vitals.spo2 else '' }}"></div>
+      <div><label>Blood sugar (mg/dL)</label>
+        <input name="blood_sugar" type="number" step="0.1" min="0"
+               value="{{ vitals.blood_sugar if vitals and vitals.blood_sugar else '' }}"></div>
+      <div><label>Pain scale (0–10)</label>
+        <input name="pain_scale" type="number" min="0" max="10"
+               value="{{ vitals.pain_scale if vitals and vitals.pain_scale is not none else '' }}"></div>
+      <div></div>
+    </div>
+
+    <!-- ─── BODY MEASUREMENTS ─── -->
+    <h3 style="color:var(--gold-soft);margin:14px 0 6px;font-size:14px;
+               border-bottom:1px solid var(--gold);padding-bottom:4px">⚖ Body measurements</h3>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+      <div><label>Weight (kg)</label>
+        <input id="vWeight" name="weight" type="number" step="0.1" min="0"
+               value="{{ vitals.weight if vitals and vitals.weight else '' }}"></div>
+      <div><label>Height (cm)</label>
+        <input id="vHeight" name="height" type="number" step="0.1" min="0"
+               value="{{ vitals.height if vitals and vitals.height else '' }}"></div>
+      <div><label>BMI (auto)</label>
+        <div id="vBMI" style="background:white;color:var(--navy-darker);padding:9px 12px;
+                              border-radius:5px;font-weight:700;min-height:38px">
+          {% if vitals and vitals.bmi %}{{ vitals.bmi }} ({{ vitals.bmi_category }}){% else %}{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── WOMEN-SPECIFIC ─── -->
+    {% if visit.patient.sex == 'F' %}
+    <h3 style="color:var(--gold-soft);margin:14px 0 6px;font-size:14px;
+               border-bottom:1px solid var(--gold);padding-bottom:4px">♀ Women's health</h3>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label>Last menstrual period (LMP)</label>
+        <input name="lmp_date" type="date"
+               value="{{ vitals.lmp_date if vitals and vitals.lmp_date else '' }}"></div>
+      <div><label>Pregnancy status</label>
+        <select name="pregnancy_status">
+          <option value=""></option>
+          <option {% if vitals and vitals.pregnancy_status=='No' %}selected{% endif %}>No</option>
+          <option {% if vitals and vitals.pregnancy_status=='Yes' %}selected{% endif %}>Yes</option>
+          <option {% if vitals and vitals.pregnancy_status=='Unsure' %}selected{% endif %}>Unsure</option>
+          <option {% if vitals and vitals.pregnancy_status=='N/A' %}selected{% endif %}>N/A</option>
+        </select>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ─── NOTES ─── -->
+    <div class="form-row" style="margin-top:14px">
+      <label>Nurse notes</label>
+      <textarea name="notes" rows="3">{{ vitals.notes if vitals else '' }}</textarea>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-secondary" href="{{ url_for('portal_clinic.nurse_queue') }}">Back</a>
+      <button class="btn btn-primary">💾 Save vitals</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // Live BMI
+  function updateBMI() {
+    const w = parseFloat(document.getElementById("vWeight").value) || 0;
+    const h = parseFloat(document.getElementById("vHeight").value) || 0;
+    const out = document.getElementById("vBMI");
+    if (w > 0 && h > 0) {
+      const m = h / 100;
+      const bmi = w / (m * m);
+      let cat = "";
+      if (bmi < 18.5)      cat = "Underweight";
+      else if (bmi < 25)   cat = "Normal";
+      else if (bmi < 30)   cat = "Overweight";
+      else                 cat = "Obese";
+      out.textContent = bmi.toFixed(1) + " (" + cat + ")";
+    } else {
+      out.textContent = "n/a";
+    }
+  }
+  document.getElementById("vWeight").addEventListener("input", updateBMI);
+  document.getElementById("vHeight").addEventListener("input", updateBMI);
+</script>
+{% endblock %}

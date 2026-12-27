@@ -1,0 +1,512 @@
+{% extends "portal/base.html" %}
+{% block title %}Register Patient, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<form method="post" class="form-card" style="max-width:1000px" enctype="multipart/form-data" data-autosave="register" data-offline data-offline-label="Patient registration" data-offline-mirror="patient">
+  <h2 style="color:var(--gold);margin-top:0">➕ Register / New Visit</h2>
+  <p class="muted" style="font-size:13px">
+    Fields marked * are required. Everything else is optional but recommended,
+    once filled, it sticks to the patient and shows on every future visit.
+  </p>
+
+  <!-- Duplicate-patient warning (filled by JS) -->
+  <div id="dupBanner" style="display:none;background:#FBE3E3;border:1px solid #e0a0a0;
+       border-radius:10px;padding:12px 14px;margin:10px 0;color:#9A2020;font-size:.9rem">
+    <b>⚠ This patient may already exist.</b>
+    <div id="dupList" style="margin:6px 0"></div>
+    <label style="display:flex;gap:8px;align-items:center;color:#5E6E63;font-size:.86rem">
+      <input type="checkbox" name="confirm_new" id="confirmNew">
+      This is a genuinely different person, register anyway.
+    </label>
+  </div>
+
+  <!-- ─── IDENTITY ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    🧍 Identity
+  </h3>
+  <div class="form-row" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px">
+    <div><label>Full name *</label><input name="full_name" required></div>
+    <div><label>Date of birth</label><input name="date_of_birth" type="date"></div>
+    <div><label>Age (if DOB unknown)</label><input name="age" type="number" min="0" max="200"></div>
+  </div>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+    <div><label>Sex</label>
+      <select name="sex">
+        <option value=""></option><option value="M">Male</option>
+        <option value="F">Female</option><option value="OTHER">Other</option>
+      </select>
+    </div>
+    <div><label>Marital status</label>
+      <select name="marital_status">
+        <option value=""></option>
+        <option>Single</option><option>Married</option>
+        <option>Widowed</option><option>Divorced</option>
+        <option>Separated</option>
+      </select>
+    </div>
+    <div><label>Religion</label>
+      <select name="religion">
+        <option value=""></option>
+        <option>Christianity</option><option>Islam</option>
+        <option>Traditional</option><option>Other</option>
+      </select>
+    </div>
+    <div><label>Tribe</label><input name="tribe" placeholder="e.g. Yoruba, Igbo, Hausa"></div>
+  </div>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div><label>Occupation</label><input name="occupation"></div>
+    <div><label>State of origin</label><input name="state_of_origin" placeholder="e.g. Oyo"></div>
+  </div>
+
+  <!-- ─── CONTACT ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    📞 Contact
+  </h3>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 2fr;gap:8px">
+    <div><label>Phone</label><input name="phone"></div>
+    <div><label>Address</label><input name="address"></div>
+  </div>
+
+  <!-- ─── NEXT OF KIN ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    👨‍👩‍👧 Next of Kin (emergency contact)
+  </h3>
+  <div class="form-row" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px">
+    <div><label>Name</label><input name="nok_name"></div>
+    <div><label>Phone</label><input name="nok_phone"></div>
+    <div><label>Relationship</label>
+      <select name="nok_relationship">
+        <option value=""></option>
+        <option>Spouse</option><option>Parent</option>
+        <option>Child</option><option>Sibling</option>
+        <option>Friend</option><option>Other</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ─── MEDICAL BACKGROUND ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    🩺 Medical Background
+  </h3>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+    <div><label>Blood group</label>
+      <select name="blood_group">
+        <option value=""></option>
+        <option>A+</option><option>A-</option>
+        <option>B+</option><option>B-</option>
+        <option>AB+</option><option>AB-</option>
+        <option>O+</option><option>O-</option>
+      </select>
+    </div>
+    <div><label>Genotype</label>
+      <select name="genotype">
+        <option value=""></option>
+        <option>AA</option><option>AS</option>
+        <option>SS</option><option>AC</option>
+        <option>SC</option>
+      </select>
+    </div>
+    <div><label>Smokes</label>
+      <select name="smokes">
+        <option value=""></option>
+        <option>No</option><option>Former</option><option>Current</option>
+      </select>
+    </div>
+    <div><label>Alcohol</label>
+      <select name="drinks_alcohol">
+        <option value=""></option>
+        <option>No</option><option>Occasional</option><option>Regular</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-row">
+    <label>⚠ Allergies (drugs, food, anything)</label>
+    <textarea name="allergies" rows="2" placeholder="e.g. Penicillin, peanuts, leave empty if none"></textarea>
+    <div class="hint">Whatever you type here will appear as a RED ALERT on the doctor's screen.</div>
+  </div>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div><label>Chronic conditions</label>
+      <textarea name="chronic_conditions" rows="2"
+                placeholder="e.g. Hypertension, Diabetes, Asthma, Sickle cell"></textarea></div>
+    <div><label>Current medications</label>
+      <textarea name="current_medications" rows="2"
+                placeholder="Drugs the patient is already taking"></textarea></div>
+  </div>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div><label>Past surgeries</label>
+      <textarea name="past_surgeries" rows="2"></textarea></div>
+    <div><label>Family history</label>
+      <textarea name="family_history" rows="2"
+                placeholder="Diabetes, hypertension, etc. in parents/siblings"></textarea></div>
+  </div>
+
+  <!-- ─── INSURANCE / PAYMENT ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    💳 Insurance / Payment
+  </h3>
+  <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+    <div><label>Payment plan</label>
+      <select name="payment_plan">
+        <option value=""></option>
+        <option>Self</option><option>HMO</option>
+        <option>Family</option><option>Other</option>
+      </select>
+    </div>
+    <div><label>HMO name</label><input name="hmo_name"></div>
+    <div><label>HMO number</label><input name="hmo_number"></div>
+  </div>
+
+  <!-- ─── THIS VISIT ─── -->
+  <h3 style="color:var(--gold-soft);margin:18px 0 6px;font-size:14px;
+             border-bottom:1px solid var(--gold);padding-bottom:4px">
+    📋 This visit
+  </h3>
+  <div class="form-row">
+    <label>Complaint / reason for visit</label>
+    <textarea name="complaint" rows="3" placeholder="What the patient is complaining about today"></textarea>
+  </div>
+
+  <div class="form-row">
+    <label>🧬 Import Quantum report (optional: PDF or photo/image)</label>
+    <input type="file" id="quantum_pdf" name="quantum_pdf">
+    <input type="hidden" id="quantum_stored" name="quantum_stored">
+    <input type="hidden" id="quantum_original" name="quantum_original">
+    <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px">
+      Pick the patient's Quantum report. It can be a PDF, a scan, or a clear photo
+      (JPG, PNG). The app reads it at once and fills in the name, sex and age below.
+      Check them against the preview, then save or send to the doctor. You can also
+      add a report later from Lab Tests.
+    </div>
+    <div id="quantum_status" style="display:none;font-size:.82rem;font-weight:700;margin-top:8px"></div>
+    <div id="quantum_info" style="display:none;margin-top:8px;background:#e7f7ee;border:1px solid #2faa6a;border-radius:8px;padding:10px 12px;font-size:.84rem;color:#15804a"></div>
+    <button type="button" id="quantum_reread"
+            style="display:none;margin-top:8px;background:#1e6fb0;color:#fff;border:0;border-radius:6px;padding:5px 14px;font-size:.8rem;font-weight:700;cursor:pointer">🔁 Re-read &amp; verify</button>
+    <div id="quantum_preview_wrap" style="display:none;margin-top:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+        <span id="quantum_preview_name" style="font-size:.82rem;font-weight:700;color:#15804a"></span>
+        <span style="display:flex;gap:6px">
+          <button type="button" id="quantum_openbtn"
+                  style="background:#1e6fb0;color:#fff;border:0;border-radius:6px;padding:4px 12px;font-size:.78rem;font-weight:700;cursor:pointer">👁 Open preview</button>
+          <button type="button" id="quantum_clear"
+                  style="background:#c0392b;color:#fff;border:0;border-radius:6px;padding:4px 12px;font-size:.78rem;font-weight:700;cursor:pointer">Remove</button>
+        </span>
+      </div>
+      <div id="quantum_canvas"
+           style="max-height:460px;overflow:auto;border:1px solid var(--navy-line);border-radius:8px;background:#fff;text-align:center;padding:6px"></div>
+      <div style="font-size:.76rem;color:var(--text-muted);margin-top:4px">
+        The report is shown here for you to check. If it does not appear, tap
+        <b>👁 Open preview</b>. The report is saved and read when you press Save, or Send to doctor.
+      </div>
+    </div>
+  </div>
+
+  <h3 class="form-section" style="color:#15804a">💳 Payment (required)</h3>
+  <div class="form-row">
+    <label>Service / fee * (pick at least one; you can add more)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="svc_select" style="flex:1;min-width:220px;padding:9px;border-radius:8px;border:1px solid var(--navy-line)">
+        <option value="">— choose a service —</option>
+        {% for sv in services %}
+        <option value="{{ sv.id }}" data-price="{{ sv.price }}" data-name="{{ sv.name }}">{{ sv.name }} — {{ CURRENCY }}{{ '%.2f'|format(sv.price) }}</option>
+        {% endfor %}
+      </select>
+      <input type="number" id="svc_qty" value="1" min="1" style="width:72px;padding:9px;border-radius:8px;border:1px solid var(--navy-line)">
+      <button type="button" id="svc_add" class="btn btn-primary">+ Add</button>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px">
+      The amount adds up and shows as AMOUNT PAID on the registration slip. You cannot save or send without a service.
+    </div>
+    <table id="svc_table" style="width:100%;margin-top:10px;border-collapse:collapse;display:none">
+      <thead><tr style="text-align:left;font-size:.8rem;color:var(--text-muted);border-bottom:1px solid var(--navy-line)">
+        <th style="padding:4px 0">Service</th><th>Qty</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+      <tbody id="svc_rows"></tbody>
+    </table>
+    <div id="svc_total" style="text-align:right;font-weight:800;color:#15804a;margin-top:8px;font-size:1.05rem;display:none"></div>
+    <input type="hidden" name="services_json" id="services_json" value="[]">
+  </div>
+  <div class="form-row">
+    <label>Payment method</label>
+    <select name="payment_method" style="padding:9px;border-radius:8px;border:1px solid var(--navy-line);max-width:220px">
+      <option>CASH</option><option>TRANSFER</option><option>CARD</option><option>POS</option>
+    </select>
+  </div>
+
+  <div class="form-actions">
+    <a href="{{ url_for('portal_clinic.nurse_queue') }}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary" name="action" value="save">💾 Save &amp; Start visit</button>
+    <button class="btn btn-success" name="action" value="send">➡ Save &amp; Send to doctor</button>
+  </div>
+</form>
+
+<script>
+(function(){
+  var sel=document.getElementById('svc_select'), qty=document.getElementById('svc_qty'),
+      add=document.getElementById('svc_add'), rows=document.getElementById('svc_rows'),
+      table=document.getElementById('svc_table'), totalEl=document.getElementById('svc_total'),
+      hidden=document.getElementById('services_json'), CUR="{{ CURRENCY }}";
+  if(!sel) return;
+  var list=[];
+  function money(n){return CUR+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function render(){
+    rows.innerHTML=''; var total=0;
+    list.forEach(function(it,i){
+      total+=it.qty*it.price;
+      var tr=document.createElement('tr');
+      tr.style.borderBottom='1px solid #eee';
+      tr.innerHTML='<td style="padding:5px 0">'+it.name+'</td><td>'+it.qty+'</td>'+
+        '<td style="text-align:right">'+money(it.qty*it.price)+'</td>'+
+        '<td style="text-align:right"><button type="button" data-i="'+i+'" class="svc_del" style="color:#c0392b;border:0;background:none;cursor:pointer;font-weight:700">✕</button></td>';
+      rows.appendChild(tr);
+    });
+    table.style.display=list.length?'table':'none';
+    totalEl.style.display=list.length?'block':'none';
+    totalEl.textContent='AMOUNT PAID: '+money(total);
+    hidden.value=JSON.stringify(list.map(function(x){return {id:x.id,qty:x.qty};}));
+    rows.querySelectorAll('.svc_del').forEach(function(b){
+      b.addEventListener('click',function(){list.splice(parseInt(b.dataset.i,10),1);render();});
+    });
+  }
+  add.addEventListener('click',function(){
+    if(!sel.value){alert('Choose a service first.');return;}
+    var o=sel.options[sel.selectedIndex];
+    var q=parseInt(qty.value||'1',10); if(q<=0||isNaN(q)){q=1;}
+    list.push({id:parseInt(sel.value,10),name:o.dataset.name,price:parseFloat(o.dataset.price),qty:q});
+    sel.value=''; qty.value='1'; render();
+  });
+  var form=document.querySelector('form.form-card');
+  form.addEventListener('submit',function(e){
+    if(list.length===0){ e.preventDefault(); alert('Please add at least one service (the amount paid) before saving or sending.'); }
+  });
+})();
+</script>
+
+<script src="{{ url_for('portal_main.static', filename='js/pdfjs/pdf.min.js') }}"></script>
+<script>
+(function () {
+  var input   = document.getElementById('quantum_pdf');
+  var wrap    = document.getElementById('quantum_preview_wrap');
+  var canvas  = document.getElementById('quantum_canvas');
+  var nameEl  = document.getElementById('quantum_preview_name');
+  // Point PDF.js at its local worker (works offline, any browser)
+  try {
+    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "{{ url_for('portal_main.static', filename='js/pdfjs/pdf.worker.min.js') }}";
+  } catch (e) {}
+  var clear   = document.getElementById('quantum_clear');
+  var statusEl= document.getElementById('quantum_status');
+  var infoEl  = document.getElementById('quantum_info');
+  var openBtn = document.getElementById('quantum_openbtn');
+  var rereadBt= document.getElementById('quantum_reread');
+  var hStored = document.getElementById('quantum_stored');
+  var hOrig   = document.getElementById('quantum_original');
+  var EXTRACT_URL = "{{ url_for('portal_clinic.quantum_extract') }}";
+  if (!input) return;
+  var url = null;
+  var currentFile = null;
+  var lastRead = null;
+
+  function setStatus(msg, color) {
+    statusEl.textContent = msg;
+    statusEl.style.color = color || '#5e6e63';
+    statusEl.style.display = msg ? 'block' : 'none';
+  }
+  function val(name) { return document.querySelector('[name="' + name + '"]'); }
+  function isAllowed(f) {
+    // Accept any file; the server detects the real type from its contents,
+    // so a report saved without a ".pdf" extension still works.
+    return !!f;
+  }
+  function reset() {
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    canvas.innerHTML = '';
+    wrap.style.display = 'none';
+    nameEl.textContent = '';
+    infoEl.style.display = 'none'; infoEl.innerHTML = '';
+    rereadBt.style.display = 'none';
+    hStored.value = ''; hOrig.value = '';
+    currentFile = null; lastRead = null;
+    setStatus('');
+  }
+
+  function isImage(f) {
+    return /^image\//.test(f.type) || /\.(jpg|jpeg|png|bmp|tif|tiff|webp|gif)$/i.test(f.name);
+  }
+
+  // Render the chosen file INTO the page (works in any browser, offline).
+  function renderPreview(f) {
+    canvas.innerHTML = '';
+    if (isImage(f)) {
+      var img = document.createElement('img');
+      img.src = url; img.style.maxWidth = '100%'; img.style.height = 'auto';
+      canvas.appendChild(img);
+      return;
+    }
+    // PDF: draw pages with PDF.js (no browser PDF plugin needed)
+    if (!window.pdfjsLib) {
+      canvas.innerHTML = '<div style="padding:20px;color:#5e6e63;font-size:.8rem">Tap 👁 Open preview to view this PDF.</div>';
+      return;
+    }
+    canvas.innerHTML = '<div style="padding:16px;color:#15804a;font-size:.8rem">Loading preview...</div>';
+    var reader = new FileReader();
+    reader.onload = function () {
+      pdfjsLib.getDocument({ data: new Uint8Array(reader.result) }).promise.then(function (pdf) {
+        canvas.innerHTML = '';
+        var MAX = Math.min(pdf.numPages, 10);   // draw up to 10 pages inline
+        var page = 1;
+        (function drawNext() {
+          if (page > MAX) {
+            if (pdf.numPages > MAX) {
+              var more = document.createElement('div');
+              more.style.cssText = 'padding:8px;color:#5e6e63;font-size:.76rem';
+              more.textContent = '… ' + (pdf.numPages - MAX) + ' more page(s). Tap 👁 Open preview for all.';
+              canvas.appendChild(more);
+            }
+            return;
+          }
+          pdf.getPage(page).then(function (pg) {
+            var vp = pg.getViewport({ scale: 1 });
+            var scale = Math.min(1.5, (canvas.clientWidth - 20) / vp.width);
+            var v = pg.getViewport({ scale: scale });
+            var c = document.createElement('canvas');
+            c.width = v.width; c.height = v.height;
+            c.style.cssText = 'width:100%;height:auto;margin-bottom:6px;border-bottom:1px solid #eee';
+            canvas.appendChild(c);
+            pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise.then(function () {
+              page++; drawNext();
+            });
+          });
+        })();
+      }).catch(function () {
+        // Not a PDF (maybe an image with no extension): try showing it as a picture
+        var img = document.createElement('img');
+        img.src = url; img.style.maxWidth = '100%'; img.style.height = 'auto';
+        img.onerror = function () {
+          canvas.innerHTML = '<div style="padding:20px;color:#b8860b;font-size:.8rem">Preview not available here. Tap 👁 Open preview.</div>';
+        };
+        canvas.innerHTML = ''; canvas.appendChild(img);
+      });
+    };
+    reader.readAsArrayBuffer(f);
+  }
+
+  function applyValues(d, force) {
+    // force=true overwrites (used by "Apply read values" after verifying)
+    if (d.name && (force || !val('full_name').value)) val('full_name').value = d.name;
+    if (d.age  && (force || !val('age').value))       val('age').value = d.age;
+    if (d.sex) { var s = val('sex'); if (s && (force || !s.value)) s.value = d.sex; }
+  }
+
+  function renderInfo(d) {
+    var bits = [];
+    if (d.name) bits.push('<b>' + d.name + '</b>');
+    if (d.sex)  bits.push(d.sex === 'M' ? 'Male' : (d.sex === 'F' ? 'Female' : d.sex));
+    if (d.age)  bits.push('age ' + d.age);
+    if (d.height_cm) bits.push(d.height_cm + 'cm');
+    if (d.weight_kg) bits.push(d.weight_kg + 'kg');
+    var line = '✅ Read from report' + (d.source === 'ocr' ? ' (scanned/photo)' : '') +
+               ': ' + bits.join(' · ');
+    if (d.abnormal != null) line += '<br>' + d.total + ' readings, ' + d.abnormal + ' outside normal range.';
+    line += '<br><button type="button" id="quantum_apply" style="margin-top:6px;background:#15804a;color:#fff;border:0;border-radius:6px;padding:4px 12px;font-size:.78rem;font-weight:700;cursor:pointer">Apply these values to the form</button>';
+    infoEl.innerHTML = line;
+    infoEl.style.display = 'block';
+    var ap = document.getElementById('quantum_apply');
+    if (ap) ap.addEventListener('click', function () { applyValues(d, true); ap.textContent = 'Applied ✓'; });
+  }
+
+  function doRead(f) {
+    if (!f) return;
+    setStatus('⏳ Reading the report (a scan or photo can take a few seconds)...', '#15804a');
+    rereadBt.style.display = 'none';
+    var fd = new FormData();
+    fd.append('quantum_pdf', f);
+    fetch(EXTRACT_URL, { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) { setStatus((d && d.error) || 'Could not read the file. You can still save it with the visit.', '#b8860b'); rereadBt.style.display = 'inline-block'; return; }
+        hStored.value = d.stored || '';
+        hOrig.value   = d.original || f.name;
+        rereadBt.style.display = 'inline-block';
+        if (!d.parsed) {
+          setStatus('File attached, but the details could not be read automatically. Please type them, or press Re-read to try again with a clearer copy.', '#b8860b');
+          infoEl.style.display = 'none';
+          return;
+        }
+        lastRead = d;
+        applyValues(d, false);   // fill empty fields only
+        renderInfo(d);           // show read values + Apply button for verification
+        setStatus('');
+      })
+      .catch(function () { setStatus('Could not reach the server to read the file. You can still save it with the visit.', '#b8860b'); rereadBt.style.display = 'inline-block'; });
+  }
+
+  input.addEventListener('change', function () {
+    reset();
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (!isAllowed(f)) {
+      nameEl.textContent = 'Please use a PDF or an image (JPG, PNG): ' + f.name;
+      wrap.style.display = 'block';
+      return;
+    }
+    currentFile = f;
+    // Preview immediately (drawn in-page, works in any browser)
+    url = URL.createObjectURL(f);
+    renderPreview(f);
+    nameEl.textContent = (/\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? '📄 ' : '🖼 ') + f.name;
+    wrap.style.display = 'block';
+    doRead(f);
+  });
+
+  rereadBt.addEventListener('click', function () { doRead(currentFile); });
+  if (openBtn) openBtn.addEventListener('click', function () {
+    if (url) window.open(url, '_blank');
+    else if (input.files && input.files[0]) window.open(URL.createObjectURL(input.files[0]), '_blank');
+  });
+  clear.addEventListener('click', function () { input.value = ''; reset(); });
+})();
+</script>
+
+<script>
+/* Live duplicate-patient warning */
+(function(){
+  var nameEl=document.querySelector('input[name=full_name]');
+  var sexEl=document.querySelector('select[name=sex]');
+  var banner=document.getElementById('dupBanner'), list=document.getElementById('dupList'),
+      chk=document.getElementById('confirmNew');
+  if(!nameEl || !banner) return;
+  var LOOKUP="{{ url_for('portal_clinic.patient_lookup') }}";
+  var t=null, hasDup=false;
+  function check(){
+    var n=nameEl.value.trim();
+    if(n.replace(/[^a-z0-9]/gi,'').length<3){ banner.style.display='none'; hasDup=false; return; }
+    fetch(LOOKUP+"?name="+encodeURIComponent(n)+"&sex="+encodeURIComponent(sexEl?sexEl.value:''),
+          {credentials:'same-origin'})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d.matches && d.matches.length){
+          hasDup=true; banner.style.display='block';
+          list.innerHTML=d.matches.map(function(m){
+            return '• <b>'+m.name+'</b> ('+m.code+') &nbsp; '+
+              '<a href="'+m.newcheck+'" style="color:#15804a;font-weight:700">New Check</a> · '+
+              '<a href="'+m.folder+'" style="color:#15804a;font-weight:700">Folder</a>';
+          }).join('<br>');
+        } else { hasDup=false; banner.style.display='none'; }
+      }).catch(function(){});
+  }
+  nameEl.addEventListener('input',function(){ clearTimeout(t); t=setTimeout(check,350); });
+  if(sexEl) sexEl.addEventListener('change',check);
+  var form=document.querySelector('form.form-card');
+  form.addEventListener('submit',function(e){
+    if(hasDup && chk && !chk.checked){
+      e.preventDefault();
+      alert('This patient may already exist. Use New Check for a returning patient, or tick "register anyway" if it is a different person.');
+      banner.scrollIntoView({block:'center'});
+    }
+  });
+})();
+</script>
+{% endblock %}

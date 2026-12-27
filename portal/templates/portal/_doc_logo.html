@@ -1,0 +1,7 @@
+{# Shared logo header for printed documents. Uses the uploaded logo (LOGO_URL),
+   which the restore preserves, so it survives backups and restores. #}
+{% if LOGO_URL %}
+<div class="doc-logo" style="text-align:center; margin:4px 0 8px;">
+  <img src="{{ LOGO_URL }}" alt="Logo" style="max-height:62px; max-width:220px;">
+</div>
+{% endif %}

@@ -1,0 +1,79 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .rg{max-width:760px}
+  .rg .head{background:#ffffff;border:1px solid #d9e6dd;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  .rg .head h2{margin:0 0 4px;color:var(--gold)}
+  .rg .head .meta{color:#5e6e63;font-size:.88rem}
+  table.rg-items{width:100%;border-collapse:collapse;font-size:.9rem;background:#ffffff;border-radius:10px;overflow:hidden;margin-bottom:16px}
+  table.rg-items th{background:#f1f8f3;color:#17271d;padding:9px;text-align:left;font-size:.78rem}
+  table.rg-items td{padding:9px;border-bottom:1px solid #d9e6dd;color:#17271d}
+  table.rg-items input[type=number]{width:70px;padding:6px;border-radius:6px;border:0;font-size:.9rem}
+  .rg-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .rg-fields label{display:block;font-size:.76rem;color:#17271d;font-weight:700;margin-bottom:3px}
+  .rg-fields input,.rg-fields select,.rg-fields textarea{width:100%;padding:9px 11px;border-radius:8px;border:0;font-size:.92rem}
+  .rg-fields .full{grid-column:1 / -1}
+  .rg .go{background:#c0392b;color:#fff;border:0;padding:12px 26px;border-radius:999px;font-weight:800;cursor:pointer}
+  .rg a.back{color:#17271d;text-decoration:none}
+  .soldout{color:#5e6e63}
+</style>
+<div class="rg">
+  <p><a class="back" href="{{ url_for('portal_pos.my_sales') }}">← Back to my receipts</a></p>
+
+  <div class="head">
+    <h2>↩ Return goods</h2>
+    <div class="meta">
+      Receipt <b style="color:#fff">{{ sale.receipt_no }}</b> ·
+      {{ sale.created_at| portal_dt }} ·
+      paid by {{ sale.payment_method|title }} · total {{ CURRENCY }}{{ "{:,.2f}".format(sale.total) }}
+    </div>
+  </div>
+
+  <form method="post">
+    <table class="rg-items">
+      <thead><tr><th>Item</th><th>Sold</th><th>Already returned</th><th>Can return</th><th>Returning now</th></tr></thead>
+      <tbody>
+        {% for ln in lines %}
+          <tr>
+            <td>{{ ln.it.name }}{% if ln.it.item_type=='SERVICE' %} <span class="soldout">(service)</span>{% endif %}</td>
+            <td>{{ ln.it.qty }}</td>
+            <td>{{ ln.returned }}</td>
+            <td>{{ ln.left }}</td>
+            <td>
+              {% if ln.left > 0 %}
+                <input type="number" name="qty_{{ ln.it.id }}" min="0" max="{{ ln.left }}" value="0">
+              {% else %}
+                <span class="soldout">none left</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if any_left %}
+      <div class="rg-fields">
+        <div class="full">
+          <label>Reason for the return</label>
+          <textarea name="reason" rows="2" placeholder="e.g. wrong item, customer changed mind, damaged">{{ form.reason }}</textarea>
+        </div>
+        <div>
+          <label>Customer phone</label>
+          <input name="customer_phone" value="{{ form.phone }}" placeholder="08012345678">
+        </div>
+        <div>
+          <label>Refund given by</label>
+          <select name="refund_method">
+            {% for m in ['CASH','TRANSFER','CARD','POS'] %}
+              <option value="{{ m }}" {{ 'selected' if form.method==m }}>{{ m|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="go" type="submit">↩ Record return &amp; refund</button>
+    {% else %}
+      <p class="soldout">Everything on this receipt has already been returned.</p>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

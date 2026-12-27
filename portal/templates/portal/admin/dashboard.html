@@ -1,0 +1,227 @@
+{% extends "portal/base.html" %}
+{% block title %}Admin Dashboard, {{ APP_NAME }}{% endblock %}
+{% block home_banner %}{% include "portal/_home_offline_banner.html" %}{% endblock %}
+{% block content %}
+
+<!-- KPI ROW -->
+<div class="kpi-grid">
+  <div class="kpi kpi-orders">
+    <div class="kpi-value">{{ n_orders }}</div>
+    <div class="kpi-label">TODAY'S ORDERS</div>
+  </div>
+  <div class="kpi kpi-revenue">
+    <div class="kpi-value">{{ revenue| portal_money }}</div>
+    <div class="kpi-label">TOTAL REVENUE</div>
+  </div>
+  <div class="kpi kpi-profit">
+    <div class="kpi-value">{{ profit| portal_money if has_cost else "n/a" }}</div>
+    <div class="kpi-label">TOTAL PROFIT</div>
+  </div>
+  <div class="kpi kpi-cash">
+    <div class="kpi-value">{{ cash| portal_money }}</div>
+    <div class="kpi-label">CASH</div>
+  </div>
+  <div class="kpi kpi-transfer">
+    <div class="kpi-value">{{ transfer| portal_money }}</div>
+    <div class="kpi-label">TRANSFER</div>
+  </div>
+  <div class="kpi kpi-card">
+    <div class="kpi-value">{{ card| portal_money }}</div>
+    <div class="kpi-label">ATM / POS</div>
+  </div>
+</div>
+
+<!-- INVENTORY KPI ROW -->
+<div class="kpi-grid" style="grid-template-columns:repeat(5,1fr)">
+  <div class="kpi" style="background:linear-gradient(180deg,#7C3AED,#4C1D95)">
+    <div class="kpi-value" style="font-size:18px">{{ inv_total_items }}</div>
+    <div class="kpi-label">PRODUCTS ON MENU</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#0EA5E9,#075985)">
+    <div class="kpi-value" style="font-size:18px">📦 {{ inv_total_bottles }} <span style="font-size:13px;opacity:.85">btls</span> · 🧴 {{ inv_total_pieces }} <span style="font-size:13px;opacity:.85">pcs</span></div>
+    <div class="kpi-label">STOCK ON HAND</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#F59E0B,#92400E)">
+    <div class="kpi-value" style="font-size:18px">{{ inv_cost_value| portal_money }}</div>
+    <div class="kpi-label">INVENTORY COST VALUE</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#10B981,#065F46)">
+    <div class="kpi-value" style="font-size:18px">{{ inv_sell_value| portal_money }}</div>
+    <div class="kpi-label">INVENTORY SELL VALUE</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#EC4899,#9F1239);
+              {% if out_of_stock or low_stock|length > 5 %}animation:pulse-warn 1.4s ease-in-out infinite{% endif %}">
+    <div class="kpi-value" style="font-size:18px">⚠ {{ (out_of_stock|length) + (low_stock|length) }}</div>
+    <div class="kpi-label">ITEMS NEEDING REORDER</div>
+  </div>
+</div>
+
+<style>
+  @keyframes pulse-warn {
+    0%, 100% { box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+    50%      { box-shadow: 0 4px 18px rgba(220,38,38,0.8); }
+  }
+</style>
+
+<!-- LOW-STOCK ALERT CARD -->
+{% if out_of_stock or low_stock %}
+<div class="card" style="border-color:#DC2626">
+  <div class="card-title" style="background:#7F1D1D;color:#FECACA">
+    ⚠ STOCK ALERT, items that need attention
+    <a href="{{ url_for('portal_admin.stock') }}"
+       style="float:right;color:#FECACA;font-size:12px;font-weight:400">Open Menu / Products →</a>
+  </div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Status</th><th>Name</th><th>Category</th>
+        <th class="text-center">Bottles</th>
+        <th class="text-center">Pieces</th>
+        <th class="text-center">Reorder at</th>
+        <th class="text-right">Sell value left</th>
+      </tr></thead>
+      <tbody>
+        {% for s in out_of_stock %}
+          <tr style="background:#7F1D1D40">
+            <td><span style="background:#DC2626;color:white;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">OUT</span></td>
+            <td><b>{{ s.name }}</b></td>
+            <td>{{ s.category or '' }}</td>
+            <td class="text-center" style="color:#FECACA"><b>{{ s.bottle_qty or 0 }}</b></td>
+            <td class="text-center" style="color:#FECACA"><b>{{ s.piece_qty or 0 }}</b></td>
+            <td class="text-center">{{ s.reorder_level or 0 }}</td>
+            <td class="text-right">{{ s.sell_value| portal_money }}</td>
+          </tr>
+        {% endfor %}
+        {% for s in low_stock %}
+          <tr style="background:#78350F40">
+            <td><span style="background:#F59E0B;color:#451a03;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700">LOW</span></td>
+            <td><b>{{ s.name }}</b></td>
+            <td>{{ s.category or '' }}</td>
+            <td class="text-center" style="color:#FDE68A"><b>{{ s.bottle_qty or 0 }}</b></td>
+            <td class="text-center">{{ s.piece_qty or 0 }}</td>
+            <td class="text-center">{{ s.reorder_level or 0 }}</td>
+            <td class="text-right">{{ s.sell_value| portal_money }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- TILES -->
+<div class="tile-grid">
+  <a href="{{ url_for('portal_admin.earnings') }}" class="tile tile-cashier">
+    <div class="icon">💵</div><div class="label">Earnings</div></a>
+  <a href="{{ url_for('portal_admin.reports') }}"  class="tile tile-reports">
+    <div class="icon">📊</div><div class="label">Reports</div></a>
+  <a href="{{ url_for('portal_admin.stock') }}"    class="tile tile-menu">
+    <div class="icon">🍱</div><div class="label">Menu / Products</div></a>
+  <a href="{{ url_for('portal_admin.services') }}" class="tile tile-treatments">
+    <div class="icon">💉</div><div class="label">Treatments</div></a>
+
+  <a href="{{ url_for('portal_pos.cart') }}"       class="tile tile-pos">
+    <div class="icon">🛒</div><div class="label">Open POS</div></a>
+  <a href="{{ url_for('portal_admin.users') }}"    class="tile tile-users">
+    <div class="icon">👥</div><div class="label">Users</div></a>
+  <a href="{{ url_for('portal_admin.backup_restore') }}" class="tile tile-backup">
+    <div class="icon">☁</div><div class="label">Backup &amp; Restore</div></a>
+  <a href="{{ url_for('portal_admin.patients') }}" class="tile tile-patients">
+    <div class="icon">🩺</div><div class="label">Patients</div></a>
+
+  <a href="{{ url_for('portal_messages.chat') }}"  class="tile tile-chat">
+    <div class="icon">💬</div><div class="label">Staff Chat</div></a>
+  <a href="{{ url_for('portal_admin.settings') }}" class="tile tile-settings">
+    <div class="icon">⚙</div><div class="label">Settings</div></a>
+  <a href="{{ url_for('portal_clinic.nurse_accounts') }}" class="tile tile-reports">
+    <div class="icon">🧾</div><div class="label">Nurse Accounts</div></a>
+  <a href="{{ url_for('portal_admin.updates') }}" class="tile tile-menu">
+    <div class="icon">⬆️</div><div class="label">Updates</div></a>
+</div>
+
+<!-- BOTTOM TABLES -->
+<div class="two-col">
+  <div class="card">
+    <div class="card-title">★ TOP PRODUCTS TODAY</div>
+    <div class="card-body" style="padding:0">
+      <table class="compact">
+        <thead><tr>
+          <th>#</th><th>Product</th><th class="text-center">Qty</th><th class="text-right">Revenue</th>
+        </tr></thead>
+        <tbody>
+          {% for row in top_products %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ row.name }}</td>
+              <td class="text-center">{{ row.qty }}</td>
+              <td class="text-right">{{ row.rev| portal_money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted text-center">No sales today yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">👥 CASHIER PERFORMANCE TODAY</div>
+    <div class="card-body" style="padding:0">
+      <table class="compact">
+        <thead><tr>
+          <th>Operator</th><th class="text-center">Sales</th><th class="text-right">Revenue</th>
+        </tr></thead>
+        <tbody>
+          {% for row in cashier_perf %}
+            <tr>
+              <td>{{ row.full_name }}</td>
+              <td class="text-center">{{ row.sales }}</td>
+              <td class="text-right">{{ row.rev| portal_money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="muted text-center">No cashier activity today.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if lan_urls %}
+<!-- ── Multi-device card ── -->
+<div class="card" style="margin-top:18px;border-color:#10B981">
+  <div class="card-title" style="background:#064E3B;color:#A7F3D0">
+    📡 Connect other devices (phones, PCs, tablets)
+  </div>
+  <div class="card-body">
+    <p style="font-size:13px;color:#A7F3D0;margin-bottom:10px">
+      Other devices on the SAME WiFi network can use AJOSE by opening
+      any of these addresses in their browser:
+    </p>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      {% for url in lan_urls %}
+        <div style="background:#022C22;border:1px solid #10B981;
+                    border-radius:6px;padding:10px 14px;
+                    font-family:monospace;font-size:15px;color:#A7F3D0;
+                    display:flex;justify-content:space-between;align-items:center">
+          <span>{{ url }}</span>
+          <button type="button" class="btn btn-info" style="padding:4px 10px"
+                  onclick="navigator.clipboard.writeText('{{ url }}'); this.textContent='✓ Copied'; setTimeout(()=>this.textContent='📋 Copy',1500)">
+            📋 Copy
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+    <ul style="font-size:12px;color:#FEF3C7;margin-top:14px;line-height:1.7;
+              padding-left:18px">
+      <li>The other device must be on the <b>same WiFi</b> as this PC</li>
+      <li>Type the URL exactly (including <code>http://</code> and <code>:5000</code>)</li>
+      <li>Log in with the same username and password (admin / cashier / etc.)</li>
+      <li>Phones: open the browser menu → "Add to Home Screen" for app-like access</li>
+      <li>If a device says "site can't be reached", check Windows Firewall is allowing AJOSE</li>
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

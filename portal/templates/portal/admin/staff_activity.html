@@ -1,0 +1,69 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .sa-head{background:linear-gradient(135deg,#174f31,#2f8f5b);color:#fff;border-radius:14px;padding:22px 24px;margin-bottom:18px}
+  .sa-head h2{margin:0 0 2px;color:#fff}
+  .sa-head .role{display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 12px;font-size:.78rem;font-weight:700;text-transform:uppercase;margin-top:6px}
+  .sa-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-bottom:20px}
+  .sa-stats .s{background:#ffffff;border:1px solid #d9e6dd;border-radius:12px;padding:16px;text-align:center}
+  .sa-stats .s b{font-size:1.8rem;color:#1c7a4a;display:block}
+  .sa-stats .s span{font-size:.82rem;color:#17271d}
+  table.sa{width:100%;border-collapse:collapse;font-size:.9rem;background:#ffffff;border-radius:10px;overflow:hidden}
+  table.sa th{background:#f1f8f3;color:#17271d;padding:10px;text-align:left;font-size:.78rem}
+  table.sa td{padding:10px;border-bottom:1px solid #d9e6dd;color:#17271d;vertical-align:top}
+  .kind{font-size:.72rem;padding:3px 9px;border-radius:999px;font-weight:700}
+  .k-visit{background:#2b6cb0;color:#fff}.k-test{background:#2b9edb;color:#fff}.k-rx{background:#1e7145;color:#fff}
+  .abn{background:#c0392b;color:#fff;font-size:.68rem;padding:1px 7px;border-radius:999px;font-weight:700;margin-left:6px}
+  .plink{color:#1e6fb0;text-decoration:none;font-weight:700}
+  .back{color:#17271d;text-decoration:none}
+</style>
+
+<p><a class="back" href="{{ url_for('portal_admin.users') }}">← Back to users</a></p>
+
+<div class="sa-head">
+  <h2>{{ staff.full_name }}</h2>
+  <div>@{{ staff.username }} <span class="role">{{ staff.role }}</span>
+    {% if not staff.active %}<span class="role" style="background:#c0392b">deactivated</span>{% endif %}
+  </div>
+</div>
+
+<div class="sa-stats">
+  <div class="s"><b>{{ stats.patients }}</b><span>Patients attended</span></div>
+  <div class="s"><b>{{ stats.visits }}</b><span>Visits</span></div>
+  <div class="s"><b>{{ stats.tests }}</b><span>Tests recorded</span></div>
+  <div class="s"><b>{{ stats.prescriptions }}</b><span>Prescriptions</span></div>
+</div>
+
+<h3 style="color:var(--gold);margin-bottom:10px">Activity, newest first</h3>
+<table class="sa">
+  <thead><tr><th>Date &amp; time</th><th>Type</th><th>Patient</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for a in activity %}
+    <tr>
+      <td style="white-space:nowrap;color:#5e6e63">{{ a.when.strftime('%d %b %Y · %H:%M') if a.when else 'n/a' }}</td>
+      <td>
+        {% if a.type=='visit' %}<span class="kind k-visit">VISIT</span>
+        {% elif a.type=='test' %}<span class="kind k-test">TEST</span>
+        {% else %}<span class="kind k-rx">Rx</span>{% endif %}
+      </td>
+      <td>
+        {% if a.patient %}
+          <a class="plink" href="{{ url_for('portal_clinic.patient_history', pid=a.patient.id) }}">{{ a.patient.full_name }}</a>
+        {% else %}{% endif %}
+      </td>
+      <td>
+        {{ a.detail or 'n/a' }}
+        {% if a.type=='test' %}
+          {% if a.abnormal %}<span class="abn">{{ a.abnormal }} abnormal</span>{% endif %}
+          · ₦{{ '{:,.0f}'.format(a.price) }} {{ 'PAID' if a.paid else 'unpaid' }}
+          {% if a.has_pdf %} · <a class="plink" href="{{ url_for('portal_clinic.nurse_test_result', tid=a.test_id) }}" target="_blank">📄 PDF</a>{% endif %}
+        {% endif %}
+        {% if a.type=='visit' and a.status %}<span style="color:#5e6e63"> · {{ a.status.replace('_',' ').title() }}</span>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" style="text-align:center;color:#5e6e63;padding:24px">No recorded activity yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "portal/base.html" %}
+{% block title %}Rx, Visit #{{ visit.id }}{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width:900px">
+  <h2 style="color:var(--gold);margin-top:0">💊 Prescription, Visit #{{ visit.id }}</h2>
+
+  {% if visit.patient.has_allergy_alert %}
+    <div style="background:#7F1D1D;color:#FECACA;padding:12px 16px;border-radius:6px;
+                margin-bottom:14px;border-left:6px solid #DC2626;
+                font-weight:700;font-size:15px">
+      ⚠ ALLERGY ALERT, {{ visit.patient.allergies }}
+    </div>
+  {% endif %}
+
+  <!-- Patient summary -->
+  <div style="background:var(--navy-card-2);padding:12px 16px;border-radius:6px;margin-bottom:12px">
+    <div style="color:var(--gold);font-size:17px;font-weight:700">
+      {{ visit.patient.full_name }} · {{ visit.patient.patient_code }}
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:2px">
+      {% if visit.patient.computed_age is not none %}{{ visit.patient.computed_age }} yrs · {% endif %}
+      {{ visit.patient.sex or '-' }} · {{ visit.patient.phone or 'no phone' }}
+      {% if visit.patient.blood_group %} · Blood: {{ visit.patient.blood_group }}{% endif %}
+      {% if visit.patient.genotype %} · Genotype: {{ visit.patient.genotype }}{% endif %}
+    </div>
+    {% if visit.complaint %}
+      <div style="margin-top:6px;color:#FEF3C7"><b>Complaint:</b> <i>{{ visit.complaint }}</i></div>
+    {% endif %}
+  </div>
+
+  <!-- Vitals if any -->
+  {% if vitals %}
+    <div style="background:#064E3B;padding:10px 14px;border-radius:6px;margin-bottom:14px;
+                border-left:4px solid #10B981">
+      <div style="color:var(--gold);font-weight:700;margin-bottom:6px">📊 Vitals
+        <span class="muted" style="font-weight:400;font-size:12px">({{ vitals.taken_at| portal_dt }})</span>
+      </div>
+      <div style="font-size:13px;line-height:1.7;color:#A7F3D0">
+        {% if vitals.temperature %}Temp {{ vitals.temperature }}°C · {% endif %}
+        {% if vitals.blood_pressure %}BP {{ vitals.blood_pressure }} · {% endif %}
+        {% if vitals.pulse %}Pulse {{ vitals.pulse }} · {% endif %}
+        {% if vitals.spo2 %}SpO₂ {{ vitals.spo2 }}% · {% endif %}
+        {% if vitals.weight %}{{ vitals.weight }}kg{% endif %}
+        {% if vitals.bmi %} · BMI {{ vitals.bmi }} ({{ vitals.bmi_category }}){% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Prescription -->
+  {% if prescription %}
+    <div style="background:#1E3A8A;padding:14px 18px;border-radius:6px;margin-bottom:14px;
+                border-left:4px solid var(--info)">
+      <div style="color:var(--gold);font-weight:700;margin-bottom:8px;font-size:14px">
+        🩺 Diagnosis & Treatment
+      </div>
+      {% if prescription.diagnosis %}
+        <div style="margin-bottom:10px">
+          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.5px">Diagnosis</div>
+          <div style="white-space:pre-wrap;color:#E5E7EB;font-size:14px">{{ prescription.diagnosis }}</div>
+        </div>
+      {% endif %}
+      {% if prescription.prescription %}
+        <div>
+          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.5px">Prescription</div>
+          <div style="white-space:pre-wrap;color:#E5E7EB;font-size:15px;line-height:1.7;
+                      background:white;color:var(--navy-darker);padding:10px 14px;border-radius:5px;
+                      margin-top:4px;font-family:'Segoe UI',sans-serif">
+            {{ prescription.prescription }}
+          </div>
+        </div>
+      {% endif %}
+      <div class="muted" style="font-size:11px;margin-top:8px">
+        Written: {{ prescription.created_at| portal_dt }}
+      </div>
+    </div>
+  {% else %}
+    <div style="background:#78350F;color:#FDE68A;padding:10px 14px;border-radius:6px;
+                margin-bottom:14px;border-left:4px solid var(--warn)">
+      ⚠ No prescription text found for this visit.
+    </div>
+  {% endif %}
+
+  <!-- ACTIONS: two big buttons -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px">
+    <form method="post" action="{{ url_for('portal_clinic.nurse_mark_given', vid=visit.id) }}"
+          onsubmit="return confirm('Mark this medication as GIVEN to the patient and complete the visit?')">
+      <button class="btn btn-success btn-block" style="padding:18px;font-size:15px">
+        ✅ Mark Given<br>
+        <small style="font-weight:400;opacity:.85">Medication administered in-house · visit completed</small>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('portal_clinic.nurse_forward_cashier', vid=visit.id) }}"
+          onsubmit="return confirm('Send this patient to the cashier for billing?')">
+      <button class="btn btn-primary btn-block" style="padding:18px;font-size:15px">
+        💰 Send to Cashier<br>
+        <small style="font-weight:400;opacity:.85">Patient pays first, then collects medication</small>
+      </button>
+    </form>
+  </div>
+
+  <div style="text-align:center;margin-top:14px">
+    <a href="{{ url_for('portal_clinic.nurse_rx_queue') }}" class="btn btn-secondary">← Back to Rx queue</a>
+  </div>
+</div>
+{% endblock %}

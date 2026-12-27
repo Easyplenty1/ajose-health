@@ -1,0 +1,112 @@
+{% extends "portal/base.html" %}
+{% block title %}Login, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="login-bg" style="margin:-16px">
+  <div class="login-card">
+    <div class="login-emblem">
+      {% if LOGO_URL %}
+        <img src="{{ LOGO_URL }}" alt="Logo">
+      {% else %}
+        ✚
+      {% endif %}
+    </div>
+    <h1 class="login-title">{{ CLINIC_NAME }}</h1>
+    <h2 class="login-title" style="font-size:14px;margin-top:2px">{{ CLINIC_TAGLINE }}</h2>
+    <p class="login-tagline">TRUSTED HERBAL CARE FOR TOTAL WELLNESS</p>
+    <div class="login-divider"></div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-list">
+          {% for cat, msg in messages %}
+            <li class="flash-{{ cat }}">{{ msg }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" autocomplete="on">
+      <label>Username:</label>
+      <input type="text" name="username" required autofocus value="{{ request.form.username or '' }}">
+
+      <label>Password:</label>
+      <div class="pw-row">
+        <input type="password" name="password" id="pw" required>
+        <button type="button" class="pw-toggle" onclick="
+            const e=document.getElementById('pw');
+            e.type = e.type==='password' ? 'text' : 'password';">👁</button>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:stretch">
+        <button type="submit" class="login-btn" style="flex:1;margin:0">LOGIN</button>
+        <button type="button" id="fpBtn" class="login-btn" title="Log in with fingerprint"
+                aria-label="Log in with fingerprint"
+                style="display:none;flex:0 0 auto;width:54px;margin:0;padding:0;font-size:22px;background:#fff;color:#15804A;border:1px solid #15804A">
+          🫆
+        </button>
+      </div>
+      <div id="fpMsg" style="font-size:13px;color:#b00020;text-align:center;margin-top:6px"></div>
+
+      <div class="login-forgot" style="justify-content:center">
+        <a href="{{ url_for('portal_auth.forgot_email') }}">Forgot password?</a>
+      </div>
+    </form>
+
+    <div class="login-credit">
+      POWERED BY
+      <b>Engr. Isiaka Adigun. H.</b>
+      <span class="ep">♦ Easyplenty ♦</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// run after the page scripts (webauthn.js, the app bridge) have loaded
+window.addEventListener("load", function(){
+  var ROOT=(window.PORTAL_ROOT||"").replace(/\/$/,"");
+  var btn=document.getElementById("fpBtn"), msg=document.getElementById("fpMsg");
+  var userEl=document.querySelector('input[name="username"]');
+  if(!btn) return;
+  function err(t){ if(msg) msg.textContent=t||""; }
+
+  // Fingerprint shows only once it has been turned on for someone on this device.
+  function bioOn(){ try{ return localStorage.getItem("ajBioOn")==="1"; }catch(e){ return false; } }
+  function bioUser(){ try{ return localStorage.getItem("ajBioUser")||localStorage.getItem("ajLastUser")||""; }catch(e){ return ""; } }
+
+  // Prefill the saved username for convenience.
+  try{ if(userEl && !userEl.value && bioUser()) userEl.value=bioUser(); }catch(e){}
+
+  // Phone app: the native fingerprint (Android). It replays the saved login.
+  if (window.AJOSE && typeof window.AJOSE.bioUnlock === "function") {
+    if(!bioOn()){ btn.style.display="none"; return; }
+    btn.style.display="";
+    btn.addEventListener("click", function(){ err(""); try{ window.AJOSE.bioUnlock(); }catch(e){ err("Fingerprint is not available."); } });
+    return;
+  }
+
+  // PC: Windows Hello (system fingerprint, face or PIN) when it is turned on here.
+  if (window.AJOSEHello) {
+    AJOSEHello.available().then(function(ok){
+      if(!ok){ btn.style.display="none"; return; }
+      function who(){ var t=(userEl && userEl.value || "").trim(); return t || bioUser(); }
+      function refresh(){
+        var u=who();
+        if(!u || !bioOn()){ btn.style.display="none"; return; }
+        AJOSEHello.has(u).then(function(has){ btn.style.display = has ? "" : "none"; });
+      }
+      if(userEl) userEl.addEventListener("input", refresh);
+      refresh();
+      btn.addEventListener("click", function(){
+        err("");
+        var u=who();
+        if(!u){ err("Type your username first."); if(userEl) userEl.focus(); return; }
+        AJOSEHello.login(u).then(function(j){
+          if(j && j.ok){ try{localStorage.setItem("ajLastUser",u);}catch(e){} location.href = j.redirect || (ROOT+"/"); }
+          else { err("Fingerprint did not sign you in. Use your password."); }
+        }).catch(function(){ err("Fingerprint was cancelled or is not set up. Use your password."); });
+      });
+    });
+  }
+});
+</script>
+{% endblock %}

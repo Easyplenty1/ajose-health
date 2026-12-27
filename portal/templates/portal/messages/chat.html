@@ -1,0 +1,33 @@
+{% extends "portal/base.html" %}
+{% block title %}Staff Chat, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">💬 Staff Chat</h1>
+
+<div class="chat-layout">
+  <!-- Contacts -->
+  <div class="chat-contacts" id="contactsList">
+    <div class="muted" style="padding:14px;text-align:center">Loading contacts…</div>
+  </div>
+
+  <!-- Thread + composer -->
+  <div class="chat-thread" id="threadPane">
+    <div class="thread-header" id="threadHeader">👈 Pick a contact to start chatting</div>
+    <div class="thread-body" id="threadBody">
+      <div class="thread-empty">Select someone on the left to chat with them.</div>
+    </div>
+    <div class="composer hidden" id="composer">
+      <button id="recBtn" class="btn-record" title="Hold for voice message">🎤</button>
+      <button id="alarmBtn" class="btn-alarm" title="Sound an alarm to call this person's attention">⏰</button>
+      <span id="recTimer" class="rec-timer"></span>
+      <textarea id="msgText" rows="1"
+        placeholder="Type a message, Enter to send, Shift+Enter for a new line"></textarea>
+      <button id="sendBtn" class="btn-send">Send</button>
+    </div>
+  </div>
+</div>
+
+<p class="muted" style="font-size:12px;margin-top:14px;text-align:center">
+  💡 On phones, allow microphone access when asked. If voice doesn't work,
+  ask the admin to use HTTPS (Cloudflare Tunnel, see README §5).
+</p>
+{% endblock %}

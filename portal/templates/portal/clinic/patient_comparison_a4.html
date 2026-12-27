@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Testing Result Comparison, {{ patient.full_name }}</title>
+{% set ncols = 3 + (trend_cols|length) %}
+<style>
+  @page { size: A4 {{ orientation }}; margin: 9mm; }
+  *{ box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',Arial,sans-serif; }
+  body{ color:#222; background:#fff; }
+  .wm{ position:fixed; top:50%; left:50%; width:140mm; height:140mm; transform:translate(-50%,-50%);
+       background:url("{{ WATERMARK_URL or LOGO_URL }}") center/contain no-repeat; opacity:.06; z-index:0;
+       pointer-events:none;  /* decorative only: never block clicks on the toolbar */
+       -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .toolbar{ position:relative; z-index:5; }  /* keep buttons above the watermark */
+  .sheet{ position:relative; background:transparent; z-index:1;
+          width:{{ '277mm' if orientation=='landscape' else '190mm' }};
+          margin:14px auto; padding:0 6px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:10px; }
+  /* header & footer carried in thead/tfoot so they repeat on EVERY printed page */
+  thead{ display:table-header-group; }
+  tfoot{ display:table-footer-group; }
+  tr{ page-break-inside:avoid; }
+  td.brand, td.heading, td.foot{ border:0; padding:0; }
+
+  .head{ display:flex; align-items:center; gap:12px; border-bottom:3px solid #15804A; padding:6px 0 8px; }
+  .head img{ width:50px; height:50px; }
+  .head .t{ font-size:17px; font-weight:800; color:#15804A; line-height:1.15; }
+  .head .s{ font-size:10px; color:#5E6E63; margin-top:2px; }
+  .head .owner{ margin-left:auto; text-align:right; font-size:10px; color:#333; }
+  .heading .doctype{ font-size:14px; font-weight:800; color:#15804A; padding-top:7px; margin-bottom:6px; }
+  .heading .pat{ font-size:10px; color:#0B5CAB; font-weight:600; margin-top:6px; margin-bottom:4px;
+                 background:#EAF3FB; border-left:3px solid #0B5CAB; padding:5px 8px; border-radius:4px; }
+  .heading .legend{ font-size:9px; color:#5E6E63; padding-bottom:6px; }
+
+  th.col{ background:#EFEFEF; font-weight:800; text-align:center; border:0.5px solid #888; padding:3px 4px;
+          -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  tbody td{ border:0.5px solid #888; padding:2.5px 4px; vertical-align:middle;
+            font-weight:700; color:#111;
+            -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  td.sys{ text-align:center; font-weight:800; }
+  td.item{ text-align:left; }
+  td.num{ text-align:center; white-space:nowrap; }
+  td.res{ text-align:center; }
+  td.res b{ font-size:11px; font-weight:800; }
+  td.res .v{ font-size:9px; color:#222; font-weight:700; }
+  /* Testing Result cells: no background fill; keep the coloured mark/value. */
+  .r-hi{ background:transparent; color:#9A2020; }
+  .r-mid{ background:transparent; color:#9A5A14; }
+  .r-lo{ background:transparent; color:#9A6414; }
+  .r-ok{ background:transparent; color:#15804a; }
+  .up{ color:#c0392b; } .down{ color:#1e6fb0; }
+  .foot .fbar{ text-align:center; font-size:9.5px; color:#5E6E63; border-top:1px solid #dce7e0; padding:6px 0 4px; margin-top:6px; }
+  .note{ font-size:9.5px; color:#8a5a00; background:#FFF6E6; border:1px solid #F0D9A8;
+         border-radius:6px; padding:5px 8px; margin:8px 0 0; }
+
+  .toolbar{ text-align:center; margin:10px; }
+  .btn{ background:#15804A; color:#fff; border:0; border-radius:8px; padding:9px 15px; font-weight:800; font-size:13px; cursor:pointer; text-decoration:none; display:inline-block; margin:2px; }
+  .btn.sec{ background:#eef3ef; color:#333; }
+  .btn.on{ background:#0f5c35; outline:2px solid #0a3f24; }
+  .ctl{ font-size:12px; color:#555; margin:0 4px; }
+  @media print{ .toolbar{ display:none; } body{ background:#fff; } .sheet{ margin:0; width:auto; padding:0; } }
+</style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button class="btn" onclick="window.print()">🖨 Print / Save as PDF</button>
+    {% if latest_doc %}<a class="btn sec" href="{{ url_for('portal_clinic.patient_hand_report', pid=patient.id, tid=latest_doc.id) }}">📄 Hand analysis Report</a>{% endif %}
+    <a class="btn sec" href="{{ url_for('portal_clinic.patient_folder', pid=patient.id) }}">← Folder</a>
+    <br>
+    <span class="ctl">Layout:</span>
+    <a class="btn sec {{ 'on' if orient=='auto' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient='auto', n=nreq) }}">Auto</a>
+    <a class="btn sec {{ 'on' if orient=='portrait' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient='portrait', n=nreq) }}">Portrait</a>
+    <a class="btn sec {{ 'on' if orient=='landscape' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient='landscape', n=nreq) }}">Landscape (all)</a>
+    <span class="ctl">Tests:</span>
+    <a class="btn sec {{ 'on' if nreq=='all' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n='all') }}">All</a>
+    <a class="btn sec {{ 'on' if nreq=='4' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n='4') }}">Last 4</a>
+    <a class="btn sec {{ 'on' if nreq=='3' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n='3') }}">Last 3</a>
+    <a class="btn sec {{ 'on' if nreq=='2' }}" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n='2') }}">Last 2</a>
+    <br>
+    <span class="ctl">Download:</span>
+    <a class="btn sec" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n=nreq, fmt='pdf') }}">PDF</a>
+    <a class="btn sec" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n=nreq, fmt='docx') }}">Word</a>
+    <a class="btn sec" href="{{ url_for(request.endpoint, pid=patient.id, orient=orient, n=nreq, fmt='xlsx') }}">Excel</a>
+  </div>
+
+  <div class="wm"></div>
+  <div class="sheet">
+    {% if not trend_cols %}
+      <p style="color:#777;margin:16px">No readable Quantum measurements yet for this patient.</p>
+    {% else %}
+    {% if trimmed and trimmed > 0 %}
+      <div class="note">Showing the most recent {{ shown }} of {{ total_tests }} tests so they fit portrait. Switch to <b>Landscape (all)</b> to see every test.</div>
+    {% endif %}
+    <table>
+      <thead>
+        <!-- branded header: repeats on every page -->
+        <tr><td class="brand" colspan="{{ ncols }}">
+          <div class="head">
+            {% if LOGO_URL %}<img src="{{ LOGO_URL }}" alt="">{% endif %}
+            <div>
+              <div class="t">{{ CLINIC_NAME }}</div>
+              <div class="s">{{ CLINIC_TAGLINE }}{% if CLINIC_ADDRESS %} · {{ CLINIC_ADDRESS }}{% endif %}{% if CLINIC_PHONE %} · Tel: {{ CLINIC_PHONE }}{% endif %}</div>
+            </div>
+            <div class="owner">The test results for reference:<br><b>{{ patient.full_name }}</b></div>
+          </div>
+        </td></tr>
+        <tr><td class="heading" colspan="{{ ncols }}">
+          <div class="doctype">{{ report_title or 'QUANTUM TEST REPORT, Actual Measurement Values across visits' }}</div>
+          <div class="pat">Patient: {{ patient.full_name }} · Sex: {{ patient.sex or '—' }} · Age: {{ patient.age or '—' }} · Checks: {% for c in trend_cols %}{{ c.when.strftime('%d-%m-%y') if c.when else '—' }}{{ ', ' if not loop.last }}{% endfor %}</div>
+          <div class="legend">Each date column shows the Testing Result mark (- normal, + mild, ++ moderate, +++ severe) with the measured value beneath. ▲ higher than the previous check, ▼ lower.</div>
+        </td></tr>
+        <!-- column headings: repeat on every page -->
+        <tr>
+          <th class="col" rowspan="2">Body System</th><th class="col" rowspan="2">Testing Item</th><th class="col" rowspan="2">Normal Range</th>
+          <th class="col" colspan="{{ trend_cols|length }}">Testing Result</th>
+        </tr>
+        <tr>
+          {% for c in trend_cols %}<th class="col">{{ c.when.strftime('%d-%m-%y') if c.when else '—' }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tfoot>
+        <tr><td class="foot" colspan="{{ ncols }}">
+          <div class="fbar">{{ RECEIPT_MOTTO or 'Trusted Herbal Care for Total Wellness' }} · Powered by {{ POWERED_BY or 'Easyplenty' }}</div>
+        </td></tr>
+      </tfoot>
+      <tbody>
+        {% for category, items in groups %}
+          {% for row in items %}
+          <tr>
+            {% if loop.first %}<td class="sys" rowspan="{{ items|length }}">{{ category }}
+              {% if can_prescribe %}
+              <div class="rxbox no-print" data-system="{{ category }}">
+                <div class="rxchips"></div>
+                <div class="rxpick">
+                  <input class="rxdrug" list="rxdruglist" placeholder="＋ add drug…">
+                  <select class="rxunit"><option value="BOTTLE">Bottle</option><option value="PIECE">Piece</option></select>
+                  <input class="rxqty" type="number" min="1" value="1">
+                  <input class="rxdose" placeholder="dosage (e.g. 1x2 daily)">
+                  <button type="button" class="rxadd">Add</button>
+                </div>
+              </div>
+              {% endif %}
+            </td>{% endif %}
+            <td class="item">{{ row.name }}</td>
+            <td class="num">{{ '%g'|format(row.range[0]) }} - {{ '%g'|format(row.range[1]) }}</td>
+            {% for cell in row.cells %}
+              {% if cell.v is none %}
+                <td class="num" style="color:#ccc">·</td>
+              {% else %}
+                {% set res = cell.result or ('-' if cell.flag=='OK' else '+') %}
+                <td class="res {{ 'r-hi' if res=='+++' else ('r-mid' if res=='++' else ('r-lo' if res=='+' else 'r-ok')) }}">
+                  <b>{{ res }}</b><br><span class="v">{{ '%g'|format(cell.v) }}{% if cell.arrow=='up' %} <span class="up">▲</span>{% elif cell.arrow=='down' %} <span class="down">▼</span>{% endif %}</span>
+                </td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+
+  {% if can_prescribe %}
+  <style>
+    .rxbox{ margin-top:8px; }
+    .rxpick{ display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+    .rxpick input,.rxpick select{ font-size:11px; padding:5px 6px; border:1.4px solid #CBD9CF; border-radius:6px; }
+    .rxpick .rxdrug{ flex:1 1 120px; min-width:110px; }
+    .rxpick .rxqty{ width:52px; text-align:center; }
+    .rxpick .rxdose{ flex:1 1 120px; min-width:100px; }
+    .rxpick .rxadd{ background:#15804A; color:#fff; border:0; border-radius:6px; padding:5px 11px; font-weight:800; font-size:11px; cursor:pointer; }
+    .rxchips .chip{ display:flex; align-items:center; gap:6px; background:#E7F7EE; border:1px solid #bfe6cf; border-radius:8px; padding:3px 8px; margin:3px 0; font-size:11px; color:#15804a; }
+    .rxchips .chip b{ color:#0f5c35; }
+    .rxchips .chip .rm{ margin-left:auto; color:#DC2626; font-weight:800; cursor:pointer; }
+    .rxbar{ position:fixed; left:0; right:0; bottom:0; z-index:40; background:#15804A; color:#fff;
+            display:flex; justify-content:space-between; align-items:center; padding:10px 18px; box-shadow:0 -2px 10px rgba(0,0,0,.15); }
+    .rxbar.hidden{ display:none; }
+    .rxbar b{ font-size:16px; }
+    .rxbar button{ background:#fff; color:#15804A; border:0; border-radius:8px; padding:9px 16px; font-weight:800; cursor:pointer; }
+    @media print{ .rxbox,.rxbar{ display:none !important; } }
+  </style>
+  <datalist id="rxdruglist">
+    {% for d in rx_stock %}<option value="{{ d.name }}"></option>{% endfor %}
+  </datalist>
+  <div class="rxbar hidden" id="rxbar">
+    <div>Prescription: <b id="rxsummary">0 drugs · ₦0</b> <span style="opacity:.85;font-size:12px">(from all body systems)</span></div>
+    <button type="button" id="rxsend">📤 Send prescription to Cashier</button>
+  </div>
+  <script>
+  (function(){
+    var STOCK = {{ rx_stock|tojson }};
+    var byName = {}; STOCK.forEach(function(d){ byName[d.name.toLowerCase()] = d; });
+    var PID = {{ rx_pid }};
+    var SEND_URL = "{{ url_for('portal_clinic.patient_prescribe', pid=rx_pid) }}";
+    var items = [];  // {stock_id,name,body_system,unit,qty,price,dosage}
+    function money(n){ return "₦" + (Math.round(n)).toLocaleString(); }
+    function render(){
+      // chips per body system
+      document.querySelectorAll('.rxbox').forEach(function(box){
+        var sys = box.getAttribute('data-system');
+        var wrap = box.querySelector('.rxchips'); wrap.innerHTML = '';
+        items.forEach(function(it, idx){
+          if(it.body_system !== sys) return;
+          var c = document.createElement('div'); c.className='chip';
+          c.innerHTML = '<b>'+it.name+'</b> · '+it.qty+' '+(it.unit==='PIECE'?'pcs':'bottle')+' · '+money(it.qty*it.price)
+            + (it.dosage ? ' · '+it.dosage : '') + '<span class="rm" data-i="'+idx+'">✕</span>';
+          wrap.appendChild(c);
+        });
+      });
+      var n = items.length, tot = items.reduce(function(a,b){return a+b.qty*b.price;},0);
+      var bar = document.getElementById('rxbar');
+      document.getElementById('rxsummary').textContent = n + (n===1?' drug · ':' drugs · ') + money(tot);
+      bar.classList.toggle('hidden', n===0);
+    }
+    document.querySelectorAll('.rxadd').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var box = btn.closest('.rxbox'), sys = box.getAttribute('data-system');
+        var name = box.querySelector('.rxdrug').value.trim();
+        var d = byName[name.toLowerCase()];
+        if(!d){ alert('Pick a drug from the list.'); return; }
+        var unit = box.querySelector('.rxunit').value;
+        var qty = parseInt(box.querySelector('.rxqty').value||'1',10); if(!(qty>0)) qty=1;
+        var price = unit==='PIECE' ? d.piece : d.bottle;
+        var dose = box.querySelector('.rxdose').value.trim();
+        items.push({stock_id:d.id,name:d.name,body_system:sys,unit:unit,qty:qty,price:price,dosage:dose});
+        box.querySelector('.rxdrug').value=''; box.querySelector('.rxqty').value='1'; box.querySelector('.rxdose').value='';
+        render();
+      });
+    });
+    document.addEventListener('click', function(e){
+      if(e.target.classList.contains('rm')){ items.splice(parseInt(e.target.getAttribute('data-i'),10),1); render(); }
+    });
+    document.getElementById('rxsend').addEventListener('click', function(){
+      if(!items.length) return;
+      var btn=this; btn.disabled=true; btn.textContent='Sending…';
+      fetch(SEND_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({items:items})})
+        .then(function(r){return r.json();})
+        .then(function(res){
+          if(res.ok){ btn.textContent='✓ Sent to cashier'; items=[];
+            setTimeout(function(){ document.getElementById('rxbar').classList.add('hidden'); render();
+              btn.disabled=false; btn.textContent='📤 Send prescription to Cashier'; }, 1500);
+          } else { alert(res.error||'Could not send.'); btn.disabled=false; btn.textContent='📤 Send prescription to Cashier'; }
+        })
+        .catch(function(){ alert('Network error.'); btn.disabled=false; btn.textContent='📤 Send prescription to Cashier'; });
+    });
+  })();
+  </script>
+  {% endif %}
+</body>
+</html>

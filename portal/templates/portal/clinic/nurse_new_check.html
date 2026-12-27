@@ -1,0 +1,99 @@
+{% extends "portal/base.html" %}
+{% block title %}New Check, {{ patient.full_name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">🩺 New Check, {{ patient.full_name }}
+  <span style="font-size:.6em;background:#E9F6EE;color:#15804A;padding:4px 12px;border-radius:999px;vertical-align:middle">Returning patient</span>
+</h1>
+
+<form method="post" class="form-card" style="max-width:760px" enctype="multipart/form-data" data-autosave="newcheck" data-offline data-offline-label="New check">
+  <p style="color:var(--text-muted);margin-bottom:10px">
+    No need to register again. Upload the new Quantum result and take the charge.
+    ID: <b>{{ patient.patient_code }}</b> · Sex: <b>{{ patient.sex or '—' }}</b> · Age: <b>{{ patient.age or '—' }}</b>
+  </p>
+
+  <h3 class="form-section" style="color:#15804a">🧬 Quantum result (required)</h3>
+  <div class="form-row">
+    <label>Upload Quantum report(s) * (PDF, scan or photo). You can select many at once.</label>
+    <input type="file" name="quantum_pdf" multiple required>
+    <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px">
+      Each file is saved to this patient's folder by its own date and combined into the comparison.
+      Reports for a different person are refused and you are told why.
+    </div>
+  </div>
+
+  <h3 class="form-section" style="color:#15804a">💳 Payment (required)</h3>
+  <div class="form-row">
+    <label>Service / fee * (pick at least one; you can add more)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="svc_select" style="flex:1;min-width:220px;padding:9px;border-radius:8px;border:1px solid var(--navy-line)">
+        <option value="">— choose a service —</option>
+        {% for sv in services %}
+        <option value="{{ sv.id }}" data-price="{{ sv.price }}" data-name="{{ sv.name }}">{{ sv.name }} — {{ CURRENCY }}{{ '%.2f'|format(sv.price) }}</option>
+        {% endfor %}
+      </select>
+      <input type="number" id="svc_qty" value="1" min="1" style="width:72px;padding:9px;border-radius:8px;border:1px solid var(--navy-line)">
+      <button type="button" id="svc_add" class="btn btn-primary">+ Add</button>
+    </div>
+    <table id="svc_table" style="width:100%;margin-top:10px;border-collapse:collapse;display:none">
+      <thead><tr style="text-align:left;font-size:.8rem;color:var(--text-muted);border-bottom:1px solid var(--navy-line)">
+        <th style="padding:4px 0">Service</th><th>Qty</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+      <tbody id="svc_rows"></tbody>
+    </table>
+    <div id="svc_total" style="text-align:right;font-weight:800;color:#15804a;margin-top:8px;font-size:1.05rem;display:none"></div>
+    <input type="hidden" name="services_json" id="services_json" value="[]">
+  </div>
+  <div class="form-row">
+    <label>Payment method</label>
+    <select name="payment_method" style="padding:9px;border-radius:8px;border:1px solid var(--navy-line);max-width:220px">
+      <option>CASH</option><option>TRANSFER</option><option>CARD</option><option>POS</option>
+    </select>
+  </div>
+
+  <div class="form-actions">
+    <a href="{{ url_for('portal_clinic.patient_folder', pid=patient.id) }}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary" name="action" value="save">💾 Save check</button>
+    <button class="btn btn-success" name="action" value="send">➡ Save &amp; Send to doctor</button>
+  </div>
+</form>
+
+<script>
+(function(){
+  var sel=document.getElementById('svc_select'), qty=document.getElementById('svc_qty'),
+      add=document.getElementById('svc_add'), rows=document.getElementById('svc_rows'),
+      table=document.getElementById('svc_table'), totalEl=document.getElementById('svc_total'),
+      hidden=document.getElementById('services_json'), CUR="{{ CURRENCY }}";
+  if(!sel) return;
+  var list=[];
+  function money(n){return CUR+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function render(){
+    rows.innerHTML=''; var total=0;
+    list.forEach(function(it,i){
+      total+=it.qty*it.price;
+      var tr=document.createElement('tr'); tr.style.borderBottom='1px solid #eee';
+      tr.innerHTML='<td style="padding:5px 0">'+it.name+'</td><td>'+it.qty+'</td>'+
+        '<td style="text-align:right">'+money(it.qty*it.price)+'</td>'+
+        '<td style="text-align:right"><button type="button" data-i="'+i+'" class="svc_del" style="color:#c0392b;border:0;background:none;cursor:pointer;font-weight:700">✕</button></td>';
+      rows.appendChild(tr);
+    });
+    table.style.display=list.length?'table':'none';
+    totalEl.style.display=list.length?'block':'none';
+    totalEl.textContent='AMOUNT PAID: '+money(total);
+    hidden.value=JSON.stringify(list.map(function(x){return {id:x.id,qty:x.qty};}));
+    rows.querySelectorAll('.svc_del').forEach(function(b){
+      b.addEventListener('click',function(){list.splice(parseInt(b.dataset.i,10),1);render();});
+    });
+  }
+  add.addEventListener('click',function(){
+    if(!sel.value){alert('Choose a service first.');return;}
+    var o=sel.options[sel.selectedIndex];
+    var q=parseInt(qty.value||'1',10); if(q<=0||isNaN(q)){q=1;}
+    list.push({id:parseInt(sel.value,10),name:o.dataset.name,price:parseFloat(o.dataset.price),qty:q});
+    sel.value=''; qty.value='1'; render();
+  });
+  var form=document.querySelector('form.form-card');
+  form.addEventListener('submit',function(e){
+    if(list.length===0){ e.preventDefault(); alert('Please add at least one service (the charge) before saving or sending.'); }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "portal/base.html" %}
+{% from "portal/clinic/_ticks.html" import result_ticks %}
+{% block title %}Folder, {{ patient.full_name }}{% endblock %}
+{% block content %}
+{% include 'portal/_doc_logo.html' %}
+<h1 class="page-title">📁 Patient Folder, {{ patient.full_name }}</h1>
+
+<div class="form-card" style="max-width:1100px">
+  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+    <div style="font-size:.9rem;color:var(--text-muted)">
+      <b style="color:var(--text)">ID:</b> {{ patient.patient_code }} ·
+      <b style="color:var(--text)">Sex:</b> {{ patient.sex or '—' }} ·
+      <b style="color:var(--text)">Age:</b> {{ patient.age or '—' }}
+      {% if patient.phone %} · <b style="color:var(--text)">Phone:</b> {{ patient.phone }}{% endif %}
+    </div>
+    <div style="display:flex;gap:8px">
+      {% if current_user.role == 'nurse' %}
+      <a href="{{ url_for('portal_clinic.nurse_new_check', pid=patient.id) }}" class="btn btn-success">🩺 New Check</a>
+      {% endif %}
+      <a href="{{ url_for('portal_clinic.patient_comparison', pid=patient.id) }}" class="btn btn-primary" target="_blank">🖨 Compare (all items)</a>
+      <a href="{{ url_for('portal_clinic.patient_hand_comparison', pid=patient.id) }}" class="btn btn-primary" target="_blank">📊 Hand items across visits</a>
+      <a href="{{ url_for('portal_clinic.patient_history', pid=patient.id) }}" class="btn btn-secondary">🕑 Full history</a>
+    </div>
+  </div>
+</div>
+
+<!-- DOCUMENTS -->
+<div class="form-card" style="max-width:1100px;margin-top:14px">
+  <h3 class="form-section" style="color:#15804a">📄 All reports &amp; tests ({{ docs|length }})</h3>
+  {% if not docs %}
+    <p style="color:var(--text-muted)">No reports uploaded for this patient yet. Every Quantum report or test the nurse uploads on a visit will appear here automatically.</p>
+  {% else %}
+  <table style="width:100%;border-collapse:collapse">
+    <thead><tr style="text-align:left;font-size:.8rem;color:var(--text-muted);border-bottom:1px solid var(--navy-line)">
+      <th style="padding:6px 4px">Date</th><th>Report</th><th>Visit</th><th>Amount paid</th><th>Readings</th><th>Doctor</th><th style="text-align:right">Open / Save</th>
+    </tr></thead>
+    <tbody>
+    {% for t in docs %}
+      <tr style="border-bottom:1px solid #eef3ef">
+        <td style="padding:8px 4px">{{ (t.result_at or t.created_at).strftime('%d %b %Y %H:%M') if (t.result_at or t.created_at) else '—' }}</td>
+        <td><b>{{ t.test_name or 'Report' }}</b>{% if t.pdf_original %}<br><span style="font-size:.74rem;color:var(--text-muted)">{{ t.pdf_original }}</span>{% endif %}</td>
+        <td>{% if t.visit_id %}#{{ t.visit_id }}{% else %}—{% endif %}</td>
+        <td style="white-space:nowrap">{% set _v = visit_map.get(t.visit_id) %}{% if _v %}{{ CURRENCY }}{{ '%.2f'|format(_v.total_paid or 0) }}{% else %}—{% endif %}</td>
+        <td>
+          {% if t.abnormal_count is not none %}
+            <span style="background:{{ '#FBE3E3' if t.abnormal_count else '#EAF6EF' }};color:{{ '#9A2020' if t.abnormal_count else '#15804a' }};padding:2px 8px;border-radius:999px;font-size:.76rem;font-weight:800">{{ t.abnormal_count }} abnormal</span>
+          {% else %}—{% endif %}
+        </td>
+        <td style="font-size:.82rem">{{ result_ticks(visit_map.get(t.visit_id)) }}</td>
+        <td style="text-align:right;white-space:nowrap">
+          {% if t.pdf_filename %}
+          <a class="btn btn-primary" style="padding:5px 10px" target="_blank" href="{{ url_for('portal_clinic.patient_hand_report', pid=patient.id, tid=t.id) }}">📄 Hand Report</a>
+          <a class="btn btn-secondary" style="padding:5px 10px" href="{{ url_for('portal_clinic.view_test_doc', tid=t.id) }}">📄 Original</a>
+          <a class="btn btn-success" style="padding:5px 10px" href="{{ url_for('portal_clinic.nurse_test_result', tid=t.id, dl=1) }}">💾 Save</a>
+          {% else %}<span style="color:var(--text-muted)">no file</span>{% endif %}
+          {% if current_user.role in ('nurse', 'admin') %}
+          <form method="post" style="display:inline" action="{{ url_for('portal_clinic.test_delete', tid=t.id) }}"
+                onsubmit="return confirm('Remove this report from the folder? This cannot be undone.');">
+            <button class="btn btn-danger" style="padding:5px 10px" title="Remove a wrongly-added report">🗑 Remove</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<!-- TRENDS -->
+<div class="form-card" style="max-width:1100px;margin-top:14px">
+  <h3 class="form-section" style="color:#15804a">📈 Testing Result across visits</h3>
+  {% if trend_cols|length == 0 %}
+    <p style="color:var(--text-muted)">This comparison appears once a Quantum report with readable measurement values has been uploaded for this patient. (Clear text PDFs read best; very faint scans or photos may not read every value.)</p>
+  {% else %}
+    <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px">
+      Each column is a check, headed by its date (day-month-year). Each cell shows the Testing Result mark for that visit: <b>-</b> normal, <b>+</b> mild, <b>++</b> moderate, <b>+++</b> severe (the measured value is shown small beneath). The arrows show how the value changed from the previous check (▲ higher, ▼ lower).
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <button type="button" class="btn btn-secondary flt flt-on" data-f="all" style="padding:5px 12px">Show all</button>
+      <button type="button" class="btn btn-secondary flt" data-f="abn" style="padding:5px 12px">Only out of range</button>
+      <button type="button" class="btn btn-secondary flt" data-f="chg" style="padding:5px 12px">Only changed</button>
+    </div>
+    <div style="overflow:auto;max-height:70vh;border:1px solid var(--navy-line);border-radius:10px">
+    <table style="width:100%;border-collapse:collapse;font-size:.84rem">
+      <thead>
+        <tr style="background:#EAF6EF;text-align:left">
+          <th style="padding:8px 10px" rowspan="2">Body System</th>
+          <th style="padding:8px 10px" rowspan="2">Testing Item</th>
+          <th style="padding:8px 10px" rowspan="2">Normal Range</th>
+          <th style="padding:8px 10px;text-align:center;background:#DDF0E4;color:#0f5c35" colspan="{{ trend_cols|length }}">Testing Result</th>
+        </tr>
+        <tr style="background:#EAF6EF;text-align:center">
+          {% for c in trend_cols %}
+            <th style="padding:6px 10px;text-align:center;white-space:nowrap">{{ c.when.strftime('%d-%m-%y') if c.when else '—' }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for category, items in groups %}
+        {% for row in items %}
+        {% set ns = namespace(abn=false, chg=false) %}
+        {% for cell in row.cells %}
+          {% if cell.flag is defined and cell.flag in ['HIGH','LOW'] %}{% set ns.abn = true %}{% endif %}
+          {% if cell.arrow is defined and cell.arrow in ['up','down'] %}{% set ns.chg = true %}{% endif %}
+        {% endfor %}
+        <tr class="trow" data-abn="{{ '1' if ns.abn else '0' }}" data-chg="{{ '1' if ns.chg else '0' }}" style="border-bottom:1px solid #eef3ef">
+          {% if loop.first %}<td style="padding:7px 10px;text-align:center;font-weight:600;background:#F6FAF7" rowspan="{{ items|length }}">{{ category }}</td>{% endif %}
+          <td style="padding:7px 10px;font-weight:700;position:sticky;left:0;background:#fff">{{ row.name }}</td>
+          <td style="padding:7px 10px;color:var(--text-muted);white-space:nowrap">{% if row.range %}{{ '%g'|format(row.range[0]) }} – {{ '%g'|format(row.range[1]) }}{% else %}—{% endif %}</td>
+          {% for cell in row.cells %}
+            {% if cell.v is none %}
+              <td style="padding:7px 10px;text-align:center;color:#ccc">·</td>
+            {% else %}
+              {% set res = cell.result or ('-' if cell.flag == 'OK' else '+') %}
+              {% set bg = '#FBE3E3' if res == '+++' else ('#FCE3CC' if res == '++' else ('#FBEFD9' if res == '+' else '#EAF6EF')) %}
+              {% set fg = '#9A2020' if res == '+++' else ('#9A5A14' if res == '++' else ('#9A6414' if res == '+' else '#15804a')) %}
+              <td style="padding:7px 10px;text-align:center;background:{{ bg }};color:{{ fg }}">
+                <div style="font-weight:800;font-size:.98rem">{{ res }}</div>
+                <div style="font-size:.72rem;color:#6b7a70">{{ '%g'|format(cell.v) }}{% if cell.arrow == 'up' %} <span style="color:#c0392b">▲</span>{% elif cell.arrow == 'down' %} <span style="color:#1e6fb0">▼</span>{% endif %}</div>
+              </td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+</div>
+
+<style>.flt.flt-on{background:#15804A !important;color:#fff !important;border-color:#15804A !important;}</style>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.flt'); if(!btns.length) return;
+  function apply(f){
+    document.querySelectorAll('tr.trow').forEach(function(r){
+      var show = (f==='all') || (f==='abn' && r.dataset.abn==='1') || (f==='chg' && r.dataset.chg==='1');
+      r.style.display = show ? '' : 'none';
+    });
+  }
+  btns.forEach(function(b){ b.addEventListener('click',function(){
+    btns.forEach(function(x){x.classList.remove('flt-on');});
+    b.classList.add('flt-on'); apply(b.dataset.f);
+  });});
+})();
+</script>
+{% endblock %}

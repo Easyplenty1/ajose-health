@@ -1,0 +1,45 @@
+{% extends "portal/base.html" %}
+{% block title %}Rx Queue, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">💊 Prescription Queue (waiting for medication)</h1>
+<p class="muted" style="font-size:13px;margin-bottom:14px">
+  Prescriptions written by doctors and admins land here. Click <b>Open</b>
+  to view, then either <b>Mark Given</b> if the medication is administered
+  in-house, or <b>Send to Cashier</b> if the patient needs to pay first.
+</p>
+<table>
+  <thead><tr>
+    <th>Visit #</th><th>Time</th><th>Code</th><th>Patient</th>
+    <th>Diagnosis</th><th>Written by</th><th>Action</th>
+  </tr></thead>
+  <tbody>
+  {% for v in visits %}
+    {% set rx = v.id and (v.patient.visits and []) %}
+    {% set pres = v.patient.visits|selectattr('id', 'equalto', v.id)|first %}
+    <tr>
+      <td>{{ v.id }}</td>
+      <td>{{ v.visit_date| portal_dt }}</td>
+      <td>{{ v.patient.patient_code }}</td>
+      <td>
+        {{ v.patient.full_name }}
+        {% if v.patient.has_allergy_alert %}
+          <span style="background:#7F1D1D;color:#FECACA;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;margin-left:4px">⚠ ALLERGY</span>
+        {% endif %}
+      </td>
+      <td>{{ (v.complaint or '')|truncate(60) }}</td>
+      <td>
+        {% set doctor = users_by_id.get(v.doctor_id) if users_by_id is defined else None %}
+        {% if v.doctor_id %}#{{ v.doctor_id }}{% else %}-{% endif %}
+      </td>
+      <td>
+        <a class="btn btn-primary" href="{{ url_for('portal_clinic.nurse_view_rx', vid=v.id) }}">Open →</a>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted text-center" style="padding:24px">
+      No prescriptions waiting. When a doctor or admin writes one, it appears here.
+    </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

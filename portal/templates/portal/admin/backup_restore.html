@@ -1,0 +1,144 @@
+{% extends "portal/base.html" %}
+{% block title %}Backup & Restore, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">☁ Backup &amp; Restore</h1>
+
+<div class="two-col">
+  <!-- BACKUP -->
+  <div class="card">
+    <div class="card-title">📥 Download Backup</div>
+    <div class="card-body">
+      <p>Download a single JSON file containing every record in your system,
+        users, patients, visits, vitals, prescriptions, stock, services,
+        sales, settings, messages, and audit log.</p>
+      <p style="color:var(--gold-soft);font-size:13px">
+        ✓ Works for both SQLite and PostgreSQL<br>
+        ✓ Safe to email or copy to a flash drive<br>
+        ✓ Keep multiple backups (one per day is good practice)
+      </p>
+      <h4 style="color:var(--gold);margin:14px 0 6px">Records currently stored</h4>
+      <table class="compact">
+        <tbody>
+          {% for tbl, n in counts.items() %}
+            <tr>
+              <td>{{ tbl }}</td>
+              <td class="text-right" style="color:var(--gold)"><b>{{ n }}</b></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <a href="{{ url_for('portal_admin.backup') }}" class="btn btn-primary btn-block"
+         style="margin-top:14px">📥 Download backup now</a>
+    </div>
+  </div>
+
+  <!-- RESTORE -->
+  <div class="card" style="border-color:var(--danger)">
+    <div class="card-title" style="color:var(--danger)">📤 Restore From Backup</div>
+    <div class="card-body">
+      <div class="flash-danger" style="padding:10px;border-radius:6px;border-left:4px solid var(--danger);margin-bottom:12px">
+        ⚠ <b>WARNING:</b> Restoring will <u>delete every record</u> currently in
+        the database and replace them with the contents of the backup file.
+        Download a fresh backup first if you want to be safe.
+      </div>
+      <form method="post" action="{{ url_for('portal_admin.restore') }}"
+            enctype="multipart/form-data"
+            onsubmit="return confirm('FINAL CONFIRMATION:\n\nThis will delete EVERYTHING and replace it with the backup file.\n\nContinue?');">
+        <div class="form-row">
+          <label>Choose backup file (.json)</label>
+          <input type="file" name="backup_file" accept=".json,application/json" required>
+        </div>
+        <div class="form-row">
+          <label style="display:flex;gap:8px;align-items:center">
+            <input type="checkbox" name="confirm" value="yes" required style="width:auto">
+            I understand this will erase all current data.
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-danger">📤 Restore now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="card-title">💡 Recommended backup routine</div>
+  <div class="card-body">
+    <ol style="line-height:1.8">
+      <li>Download a backup at the <b>end of every day</b>.</li>
+      <li>Keep the file on the server PC <b>and on a flash drive</b>.</li>
+      <li>Once a week, copy a backup to a <b>second computer or cloud
+          storage</b> (Google Drive, email it to yourself, etc.).</li>
+      <li>Test restore once a month on a <b>different PC</b> to make sure
+          the backup works, a backup you've never tested isn't a backup.</li>
+    </ol>
+  </div>
+
+  <!-- ─── MIGRATE FROM OLD AJOSE TKINTER (.db file) ─── -->
+  <div class="card" style="margin-top:18px;border-color:#7C3AED">
+    <div class="card-title" style="background:#4C1D95;color:#E9D5FF">
+      🔄 Migrate from old AJOSE Tkinter system (.db file)
+    </div>
+    <div class="card-body">
+      <p style="font-size:13px">
+        If you have a backup file from the <b>old AJOSE Tkinter desktop app</b>
+        (e.g. <i>backup_20260510_071801.db</i>), upload it here to import:
+      </p>
+      <ul style="font-size:13px;line-height:1.7;margin:0 0 10px 18px">
+        <li>👥 Users (with their roles)</li>
+        <li>📦 Menu / Inventory items (with bottle / piece data)</li>
+        <li>💉 Treatments → Services</li>
+        <li>🩺 Patient records (full medical history)</li>
+        <li>💰 <b>Cashier sales</b> (with original dates, tagged "[AJOSE Historical]")</li>
+        <li>💊 Prescriptions (linked to the right patient automatically)</li>
+        <li>📋 Treatment records (as historical receipts)</li>
+        <li>⚙ Clinic settings (name, address, phone)</li>
+      </ul>
+      <p style="font-size:12px;color:#FEF3C7">
+        ⚠ <b>Important:</b> AJOSE used different password hashing.
+        Imported users get a <b>temporary password: <code>change-me-123</code></b>
+       , they must change it on first login.
+        <br>This is a <b>MERGE</b>, existing data is kept. Names that already
+        exist are skipped, never overwritten.
+      </p>
+      <form method="post" action="{{ url_for('portal_admin.preview_ajose') }}"
+            enctype="multipart/form-data">
+        <div class="form-row">
+          <label>AJOSE backup file</label>
+          <input type="file" name="ajose_file" required>
+          <div class="hint">
+            Accepts any SQLite file (.db, .sqlite, .sqlite3, or no extension).
+            Pick the <b>biggest</b> file, that's usually the one with the most sales.
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-info" style="padding:12px 24px">
+            🔍 Preview first (recommended)
+          </button>
+        </div>
+      </form>
+      <p style="font-size:12px;color:#FEF3C7;margin-top:14px">
+        💡 <b>What "Preview" does:</b> opens the file and shows what's inside
+        (how many users, sales, patients, etc.) <b>without importing anything</b>.
+        Use this when you have several backup files and want to find the one
+        with the most data.
+      </p>
+      <p style="margin-top:10px;text-align:center">
+        <a href="{{ url_for('portal_admin.assign_legacy_sales') }}"
+           class="btn btn-secondary" style="padding:8px 14px">
+          🔗 After import: Assign legacy sales to cashiers →
+        </a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Small pointer to where the reset moved -->
+  <p style="margin-top:18px;font-size:12px;color:#9CA3AF;text-align:center">
+    🚨 Looking for <b>Factory Reset</b>? It has been moved to
+    <a href="{{ url_for('portal_admin.settings') }}"
+       style="color:var(--gold)">⚙ Settings → Danger Zone</a>.
+  </p>
+
+</div>
+{% endblock %}

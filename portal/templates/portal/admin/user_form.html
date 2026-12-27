@@ -1,0 +1,40 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<form method="post" class="form-card" data-offline data-offline-label="Staff user">
+  <h2>{{ "Edit user" if user else "Add user" }}</h2>
+  <div class="form-row">
+    <label>Username</label>
+    <input name="username" required value="{{ user.username if user else '' }}"
+           autocomplete="off" pattern="[A-Za-z0-9_.\-]{3,}" title="At least 3 characters: letters, numbers, dot, dash or underscore">
+    {% if user %}<div class="hint">You can change this. Staff will log in with the new username.</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label>Full name</label>
+    <input name="full_name" required value="{{ user.full_name if user else '' }}">
+  </div>
+  <div class="form-row">
+    <label>Email <span style="font-weight:400;color:#888">(for password reset by email)</span></label>
+    <input name="email" type="email" value="{{ user.email if user and user.email else '' }}"
+           placeholder="name@example.com" autocomplete="off">
+  </div>
+  <div class="form-row">
+    <label>Role</label>
+    <select name="role" required>
+      {% for r in ['admin','cashier','doctor','nurse'] %}
+        <option value="{{ r }}" {% if user and user.role==r %}selected{% endif %}>{{ r|title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% if not user %}
+    <div class="form-row">
+      <label>Password</label>
+      <input name="password" type="password" required minlength="4">
+      <div class="hint">Minimum 4 characters.</div>
+    </div>
+  {% endif %}
+  <div class="form-actions">
+    <a class="btn btn-secondary" href="{{ url_for('portal_admin.users') }}">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .qc{max-width:760px;margin:0 auto}
+  .ext{background:#e7f7ee;border:1px solid #1e7145;border-radius:14px;padding:20px;margin-bottom:20px}
+  .ext h3{color:#15804a;margin:0 0 12px}
+  .ext .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+  .ext .f{background:rgba(255,255,255,.06);border-radius:8px;padding:10px 12px}
+  .ext .f .l{font-size:.72rem;color:#15804a;text-transform:uppercase;font-weight:700}
+  .ext .f .v{font-size:1.05rem;color:#17271d;font-weight:700}
+  .ext .abn{margin-top:12px;color:#7a4e00;font-size:.86rem}
+  .sumbox{background:#fdf6e3;border:1px solid #b8860b;border-radius:8px;padding:12px;margin-top:12px;color:#7a4e00;font-size:.82rem;white-space:pre-wrap;max-height:9em;overflow:auto}
+  .match{background:#ffffff;border:1px solid #d9e6dd;border-radius:14px;padding:20px;margin-bottom:16px}
+  .match h3{color:#1c7a4a;margin:0 0 12px}
+  .opt{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:#fff}
+  .match select,.match input{padding:9px 11px;border-radius:8px;border:0;font-size:.92rem}
+  .fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-top:8px}
+  .fields label{display:block;font-size:.72rem;color:#17271d;font-weight:700;margin-bottom:3px}
+  .fields input,.fields select{width:100%}
+  .priceline{margin:14px 0}
+  .priceline label{color:#17271d;font-weight:700;font-size:.84rem;display:block;margin-bottom:4px}
+  .go{width:100%;padding:13px;border:0;border-radius:999px;background:#1c7a4a;color:#1c2420;font-weight:800;font-size:1rem;cursor:pointer;margin-top:8px}
+  .sug{background:#e7f7ee;border:1px solid #2e8f5b;border-radius:8px;padding:8px 12px;color:#15804a;font-size:.86rem;margin-bottom:10px}
+</style>
+<div class="qc">
+  <h2 style="color:var(--gold)">🧬 Quantum report read, confirm patient</h2>
+
+  <div class="ext">
+    <h3>✅ Details extracted from the PDF</h3>
+    <div class="grid">
+      <div class="f"><div class="l">Name</div><div class="v">{{ data.patient_name or 'n/a' }}</div></div>
+      <div class="f"><div class="l">Sex</div><div class="v">{{ data.sex or 'n/a' }}</div></div>
+      <div class="f"><div class="l">Age</div><div class="v">{{ data.age or 'n/a' }}</div></div>
+      <div class="f"><div class="l">Height</div><div class="v">{{ data.height_cm ~ ' cm' if data.height_cm else 'n/a' }}</div></div>
+      <div class="f"><div class="l">Weight</div><div class="v">{{ data.weight_kg ~ ' kg' if data.weight_kg else 'n/a' }}</div></div>
+      <div class="f"><div class="l">Tested</div><div class="v" style="font-size:.9rem">{{ data.tested_at or 'n/a' }}</div></div>
+      <div class="f"><div class="l">Readings</div><div class="v">{{ data.total }}</div></div>
+      <div class="f"><div class="l">Abnormal</div><div class="v" style="color:#ff9b9b">{{ data.abnormal }}</div></div>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="color:#15804a;cursor:pointer;font-size:.86rem">Show extracted summary</summary>
+      <div class="sumbox">{{ data.summary }}</div>
+    </details>
+  </div>
+
+  <form method="post" action="{{ url_for('portal_clinic.quantum_confirm') }}">
+    <input type="hidden" name="stored" value="{{ stored }}">
+    <input type="hidden" name="original" value="{{ original }}">
+    <input type="hidden" name="summary" value="{{ data.summary }}">
+    <input type="hidden" name="abnormal" value="{{ data.abnormal }}">
+    <input type="hidden" name="test_name" value="Quantum Resonance Analysis">
+
+    <div class="match">
+      <h3>Which patient is this report for?</h3>
+      {% if suggested %}
+        <div class="sug">💡 Matched an existing patient with the same name: <b>{{ suggested.full_name }}</b> ({{ suggested.patient_code }})</div>
+      {% endif %}
+
+      <div class="opt">
+        <input type="radio" name="patient_mode" value="existing" id="m_ex" {{ 'checked' if suggested }}>
+        <label for="m_ex" style="color:#fff">Match an existing patient:</label>
+      </div>
+      <select name="patient_id" style="width:100%">
+        <option value="">choose patient,</option>
+        {% for p in patients %}
+          <option value="{{ p.id }}" {{ 'selected' if suggested and p.id==suggested.id }}>{{ p.full_name }} ({{ p.patient_code }})</option>
+        {% endfor %}
+      </select>
+
+      <div class="opt" style="margin-top:16px">
+        <input type="radio" name="patient_mode" value="new" id="m_new" {{ 'checked' if not suggested }}>
+        <label for="m_new" style="color:#fff">Create a NEW patient from the extracted details:</label>
+      </div>
+      <div class="fields">
+        <div><label>Full name</label><input name="new_name" value="{{ data.patient_name or '' }}"></div>
+        <div><label>Sex</label>
+          <select name="new_sex">
+            <option value=""></option>
+            <option {{ 'selected' if data.sex and data.sex|lower=='male' }}>Male</option>
+            <option {{ 'selected' if data.sex and data.sex|lower=='female' }}>Female</option>
+          </select>
+        </div>
+        <div><label>Age</label><input name="new_age" type="number" value="{{ data.age or '' }}"></div>
+      </div>
+    </div>
+
+    <div class="priceline">
+      <label>Price for this test (₦), recorded as a sale after you confirm</label>
+      <input name="price" type="number" step="50" min="0" value="5000" style="width:160px;padding:9px 11px;border-radius:8px;border:0">
+    </div>
+
+    <button class="go" type="submit">✅ Save report to patient</button>
+  </form>
+</div>
+{% endblock %}

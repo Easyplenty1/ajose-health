@@ -1,0 +1,26 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .gate-wrap{max-width:420px;margin:48px auto;background:#ffffff;border:1px solid #c9a24a;
+     border-radius:16px;padding:34px 30px;text-align:center;color:#fff}
+  .gate-wrap .lock{font-size:2.6rem;margin-bottom:8px}
+  .gate-wrap h2{color:#1c7a4a;margin-bottom:6px}
+  .gate-wrap p{color:#17271d;font-size:.92rem;margin-bottom:22px}
+  .gate-wrap input[type=password]{width:100%;padding:12px 14px;border-radius:10px;border:0;
+     font-size:1rem;text-align:center;margin-bottom:16px}
+  .gate-wrap button{width:100%;padding:12px;border:0;border-radius:999px;background:#1c7a4a;
+     color:#1c2420;font-weight:800;font-size:1rem;cursor:pointer}
+  .gate-wrap a{display:inline-block;margin-top:14px;color:#17271d;font-size:.86rem}
+</style>
+<div class="gate-wrap">
+  <div class="lock">🔒</div>
+  <h2>Settings is protected</h2>
+  <p>Enter the settings password to continue. This is asked every time Settings is opened.</p>
+  <form method="post" action="{{ url_for('portal_admin.settings_unlock') }}">
+    <input type="password" name="gate_password" placeholder="Settings password"
+           autofocus autocomplete="off" required>
+    <button type="submit">Unlock Settings</button>
+  </form>
+  <a href="{{ url_for('portal_admin.dashboard') }}">← Back to dashboard</a>
+</div>
+{% endblock %}

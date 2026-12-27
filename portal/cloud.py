@@ -1,0 +1,281 @@
+"""Google cloud sync for the PC.
+
+The PC pushes its tables to the same Google Apps Script web app the phones use,
+and applies back the merged rows, so the clinic PC and every phone share one
+database over the internet. Rows merge by id, newest wins (updated_at in ms).
+Settings and string keyed tables are left to the PC and phones directly; this
+module syncs the core tables that all have integer id primary keys.
+"""
+import os, json, time, threading, urllib.request
+from datetime import datetime, date
+
+from flask import Blueprint, request, redirect, url_for, flash, render_template_string, current_app
+from flask_login import login_required, current_user
+
+from .models import (db, StaffUser, Patient, Visit, Vital, Prescription,
+                     Stock, Service, Sale, SaleItem, TestRecord)
+from .utils import role_required, audit
+
+bp = Blueprint("portal_cloud", __name__)
+
+# Baked in so every PC auto connects with no pasting. The admin can still change
+# these on the Cloud sync page; a saved value there wins over these defaults.
+DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbyZ5Qrg33Lwdq7slpiiPQP5KSLO8i5NHJvvawpgbZ_xYjrNyLJw78vejJQlRe6M_ESb/exec"
+DEFAULT_CLOUD_SECRET = "ajose2026"
+DEFAULT_CLOUD_ON = True
+
+# cloud table name -> model. The cloud calls the staff table "users".
+CLOUD_MODELS = [
+    ("users", StaffUser), ("patients", Patient), ("visits", Visit),
+    ("vitals", Vital), ("prescriptions", Prescription), ("stock", Stock),
+    ("services", Service), ("sales", Sale), ("sale_items", SaleItem),
+    ("test_records", TestRecord),
+]
+
+
+def _cfg_path():
+    try:
+        d = current_app.instance_path
+    except Exception:
+        d = os.path.dirname(__file__)
+    try:
+        os.makedirs(d, exist_ok=True)
+    except Exception:
+        pass
+    return os.path.join(d, "cloud_config.json")
+
+
+def get_cloud_config():
+    try:
+        with open(_cfg_path(), "r", encoding="utf-8") as fh:
+            c = json.load(fh)
+    except Exception:
+        c = {}
+    return {
+        "url": c.get("url") or DEFAULT_CLOUD_URL,
+        "secret": c.get("secret") or DEFAULT_CLOUD_SECRET,
+        "on": bool(c.get("on", DEFAULT_CLOUD_ON)),
+    }
+
+
+def save_cloud_config(url, secret, on):
+    data = {"url": (url or "").strip(), "secret": (secret or "").strip(), "on": bool(on)}
+    with open(_cfg_path(), "w", encoding="utf-8") as fh:
+        json.dump(data, fh)
+    return data
+
+
+def _ms(v):
+    """A millisecond timestamp from an iso string or number, else 0."""
+    if v is None or v == "":
+        return 0
+    if isinstance(v, (int, float)):
+        return int(v)
+    try:
+        return int(datetime.fromisoformat(str(v)).timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def _row_to_dict(row):
+    out = {}
+    for col in row.__table__.columns:
+        v = getattr(row, col.name)
+        if isinstance(v, (datetime, date)):
+            v = v.isoformat()
+        out[col.name] = v
+    # a sortable change time: the row's own updated_at if it has one, else created_at
+    ua = out.get("updated_at")
+    out["updated_at"] = _ms(ua) if ua is not None else _ms(out.get("created_at"))
+    return out
+
+
+def build_tables():
+    tables = {}
+    for name, m in CLOUD_MODELS:
+        tables[name] = [_row_to_dict(r) for r in m.query.all()]
+    return tables
+
+
+def _coerce(m, data):
+    """Build a column->value dict limited to the model's columns, typed right,
+    with safe fills for NOT NULL columns the row omits."""
+    cols = {c.name: c for c in m.__table__.columns}
+    types = {}
+    for c in m.__table__.columns:
+        try:
+            types[c.name] = c.type.python_type
+        except (NotImplementedError, AttributeError):
+            types[c.name] = None
+    clean = {}
+    for k, v in data.items():
+        if k not in cols:
+            continue
+        py = types.get(k)
+        if v is None or v == "":
+            clean[k] = None if (v is None) else ("" if py not in (int, float, bool, datetime, date) else None)
+            continue
+        try:
+            if py is datetime:
+                if isinstance(v, str):
+                    clean[k] = datetime.fromisoformat(v)
+                elif isinstance(v, (int, float)):
+                    clean[k] = datetime.utcfromtimestamp(float(v) / 1000.0)
+                else:
+                    clean[k] = v
+            elif py is date and isinstance(v, str):
+                clean[k] = date.fromisoformat(v)
+            elif py is date and isinstance(v, (int, float)):
+                clean[k] = datetime.utcfromtimestamp(float(v) / 1000.0).date()
+            elif py is bool:
+                clean[k] = bool(v)
+            elif py is int:
+                clean[k] = int(v)
+            elif py is float:
+                clean[k] = float(v)
+            else:
+                clean[k] = v
+        except (ValueError, TypeError):
+            clean[k] = v
+
+    def _fallback(py):
+        if py is bool:     return False
+        if py is int:      return 0
+        if py is float:    return 0.0
+        if py is datetime: return datetime.utcnow()
+        if py is date:     return date.today()
+        return ""
+    for c in m.__table__.columns:
+        if c.primary_key:
+            continue
+        if (not c.nullable) and (clean.get(c.name) is None):
+            clean[c.name] = _fallback(types.get(c.name))
+    return clean
+
+
+def apply_tables(tables):
+    """Upsert cloud rows into the DB by id. Never deletes. Newest wins."""
+    counts = {"added": 0, "updated": 0}
+    for name, m in CLOUD_MODELS:
+        rows = tables.get(name) or []
+        if not rows:
+            continue
+        has_ua = "updated_at" in {c.name for c in m.__table__.columns}
+        for row in rows:
+            rid = row.get("id")
+            if rid in (None, ""):
+                continue
+            obj = m.query.get(rid)
+            incoming_ms = _ms(row.get("updated_at"))
+            if obj is None:
+                vals = _coerce(m, row)
+                vals["id"] = rid
+                db.session.add(m(**vals))
+                counts["added"] += 1
+            else:
+                cur = _row_to_dict(obj)
+                if incoming_ms < _ms(cur.get("updated_at")):
+                    continue  # our copy is newer, keep it
+                vals = _coerce(m, row)
+                for k, v in vals.items():
+                    if k == "id":
+                        continue
+                    setattr(obj, k, v)
+                if has_ua and incoming_ms:
+                    try: obj.updated_at = datetime.utcfromtimestamp(incoming_ms / 1000.0)
+                    except Exception: pass
+                counts["updated"] += 1
+    db.session.commit()
+    return counts
+
+
+def sync_once():
+    cfg = get_cloud_config()
+    if not cfg["url"]:
+        return {"ok": False, "error": "no cloud link set"}
+    payload = json.dumps({"secret": cfg["secret"], "op": "sync", "tables": build_tables()}).encode("utf-8")
+    req = urllib.request.Request(cfg["url"], data=payload, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            j = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    if not j.get("ok"):
+        return j
+    counts = apply_tables(j.get("tables") or {})
+    try: audit("CLOUD_SYNC", f"added={counts['added']} updated={counts['updated']}")
+    except Exception: pass
+    return {"ok": True, "counts": counts}
+
+
+# ── background sync: every few minutes while cloud sync is on ──
+_started = False
+def start_background(app, every=180):
+    global _started
+    if _started:
+        return
+    _started = True
+    def loop():
+        while True:
+            time.sleep(every)
+            try:
+                with app.app_context():
+                    if get_cloud_config()["on"]:
+                        sync_once()
+            except Exception:
+                pass
+    threading.Thread(target=loop, daemon=True).start()
+
+
+_PAGE = """
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google cloud sync</title>
+<style>body{font-family:system-ui,Arial;max-width:640px;margin:24px auto;padding:0 14px;color:#143}
+h2{color:#15804A}label{display:block;margin:12px 0 4px;font-weight:600}
+input[type=text],input[type=password]{width:100%;padding:10px;border:1px solid #bcd;border-radius:8px}
+.row{display:flex;gap:10px;margin-top:14px}button{padding:10px 16px;border:0;border-radius:8px;background:#15804A;color:#fff;font-size:15px}
+button.sec{background:#eef5f0;color:#15804A;border:1px solid #cfe3d6}.muted{color:#789;font-size:13px}
+.ok{background:#E7F3EC;color:#15804A;padding:10px;border-radius:8px;margin:10px 0}</style>
+<h2>Google cloud sync</h2>
+<p class="muted">Connect this PC to the same Google Web app the phones use. Use the same link and secret word everywhere.</p>
+{% if msg %}<div class="ok">{{ msg }}</div>{% endif %}
+<form method="post" action="{{ url_for('portal_cloud.save') }}">
+  <label>Web app link</label>
+  <input type="text" name="url" value="{{ cfg.url }}" placeholder="https://script.google.com/macros/s/.../exec">
+  <label>Secret word</label>
+  <input type="text" name="secret" value="{{ cfg.secret }}" placeholder="same word on every device">
+  <label><input type="checkbox" name="on" {% if cfg.on %}checked{% endif %}> Turn on cloud sync (sync every few minutes)</label>
+  <div class="row"><button type="submit">Save</button></div>
+</form>
+<form method="post" action="{{ url_for('portal_cloud.sync_now') }}" style="margin-top:10px">
+  <button class="sec" type="submit">Sync now</button>
+</form>
+<p style="margin-top:16px"><a href="{{ url_for('portal_admin.backup_restore') }}">Back</a></p>
+"""
+
+
+@bp.route("/", methods=["GET"])
+@login_required
+@role_required("admin")
+def home():
+    return render_template_string(_PAGE, cfg=get_cloud_config(), msg=request.args.get("msg", ""))
+
+
+@bp.route("/save", methods=["POST"])
+@login_required
+@role_required("admin")
+def save():
+    save_cloud_config(request.form.get("url", ""), request.form.get("secret", ""),
+                      request.form.get("on") == "on")
+    return redirect(url_for("portal_cloud.home", msg="Saved."))
+
+
+@bp.route("/sync", methods=["POST"])
+@login_required
+@role_required("admin")
+def sync_now():
+    r = sync_once()
+    if r.get("ok"):
+        c = r.get("counts", {})
+        return redirect(url_for("portal_cloud.home", msg=f"Synced. Added {c.get('added',0)}, updated {c.get('updated',0)}."))
+    return redirect(url_for("portal_cloud.home", msg="Sync failed: " + str(r.get("error", "unknown"))))

@@ -1,0 +1,30 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<h1 class="page-title">💊 Pending prescriptions</h1>
+<p style="color:#5E6E63;margin:-6px 0 16px">Sent by the doctor or admin from the test report. Open one to collect payment and dispense.</p>
+
+{% if not rows %}
+  <p style="color:#777;margin:16px">No pending prescriptions right now.</p>
+{% else %}
+  {% for r in rows %}
+  <div style="border:1px solid #E1EAE4;border-radius:12px;padding:13px 16px;margin-bottom:10px;
+              display:flex;justify-content:space-between;align-items:center;background:#FAFDFB">
+    <div>
+      <div style="font-weight:800;font-size:16px">{{ r.patient.full_name if r.patient else 'Patient' }}
+        <span style="background:#FDE68A;color:#8a5a00;border-radius:16px;padding:2px 9px;font-size:11px;font-weight:800;margin-left:6px">NEW</span>
+      </div>
+      <div style="font-size:12px;color:#5E6E63">
+        {{ r.patient.patient_code if r.patient else '' }}
+        {% if r.doctor %} · by {{ r.doctor.full_name }}{% endif %}
+        · {{ r.rx.created_at| portal_dt }} · {{ r.count }} drug{{ '' if r.count==1 else 's' }}
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-weight:800;color:#15804A;font-size:17px">₦{{ '{:,.0f}'.format(r.total) }}</div>
+      <a class="btn btn-success" style="margin-top:6px;display:inline-block"
+         href="{{ url_for('portal_pos.rx_checkout', rid=r.rx.id) }}">Open ▸</a>
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

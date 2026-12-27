@@ -1,0 +1,59 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<div class="toolbar">
+  <h1 class="page-title" style="margin:0;flex:1">👥 Users</h1>
+  <a class="btn btn-primary" href="{{ url_for('portal_admin.user_new') }}">+ Add user</a>
+</div>
+
+<table>
+  <thead><tr>
+    <th>ID</th><th>Username</th><th>Role</th><th>Full name</th>
+    <th class="text-center">Active</th><th>Created</th><th style="min-width:280px">Actions</th>
+  </tr></thead>
+  <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td><b>{{ u.username }}</b>{% if u.id == current_user.id %} <small class="muted">(you)</small>{% endif %}</td>
+        <td><span class="cat-badge" style="background:var(--gold)">{{ u.role|upper }}</span></td>
+        <td>{{ u.full_name }}</td>
+        <td class="text-center">{{ '✅' if u.active else '❌' }}</td>
+        <td>{{ u.created_at| portal_dt }}</td>
+        <td>
+          {% if u.role in ('nurse','doctor') %}
+          <a href="{{ url_for('portal_admin.staff_activity', uid=u.id) }}"
+             class="btn btn-secondary" style="padding:5px 10px"
+             title="See patients attended, tests, visits">📊 Activity</a>
+          {% endif %}
+          <a href="{{ url_for('portal_admin.user_edit', uid=u.id) }}"
+             class="btn btn-info" style="padding:5px 10px">✏ Edit</a>
+
+          <form method="post" action="{{ url_for('portal_admin.user_toggle', uid=u.id) }}"
+                style="display:inline">
+            <button class="btn btn-warn" style="padding:5px 10px"
+                    {% if u.id == current_user.id %}disabled title="You can't deactivate yourself"{% endif %}>
+              {{ '⏸ Deactivate' if u.active else '▶ Activate' }}
+            </button>
+          </form>
+
+          <form method="post" action="{{ url_for('portal_admin.user_reset', uid=u.id) }}"
+                style="display:inline"
+                onsubmit="this.new.value = prompt('New password for {{ u.username|e }} (min 4):'); return !!this.new.value && this.new.value.length >= 4;">
+            <input type="hidden" name="new">
+            <button class="btn btn-secondary" style="padding:5px 10px">🔑 Reset PW</button>
+          </form>
+
+          <form method="post" action="{{ url_for('portal_admin.user_delete', uid=u.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('PERMANENTLY delete {{ u.username|e }}?\n\nThis cannot be undone.');">
+            <button class="btn btn-danger" style="padding:5px 10px"
+                    {% if u.id == current_user.id %}disabled title="You can't delete yourself"{% endif %}>
+              🗑 Delete
+            </button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

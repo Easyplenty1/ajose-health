@@ -1,0 +1,39 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .fe{max-width:440px;margin:40px auto;background:#13294b;border:1px solid #c9a24a;
+     border-radius:16px;padding:32px;color:#fff;text-align:center}
+  .fe h2{color:#f5c518;margin-bottom:6px}
+  .fe p{color:#cfe4d6;font-size:.92rem;margin-bottom:20px}
+  .fe input{width:100%;padding:12px 14px;border-radius:10px;border:0;font-size:1rem;margin-bottom:16px}
+  .fe button{width:100%;padding:12px;border:0;border-radius:999px;background:#f5c518;
+     color:#1c2420;font-weight:800;font-size:1rem;cursor:pointer}
+  .fe .alt{margin-top:18px;font-size:.86rem}
+  .fe .alt a{color:#f5c518}
+</style>
+<div class="fe">
+  <div style="font-size:2.2rem">🔑</div>
+  <h2>Forgot password</h2>
+  <p>Choose how you want to get back in.</p>
+
+  <div style="text-align:left;background:#0f1f3a;border:1px solid #2a3c5e;border-radius:12px;padding:14px;margin-bottom:14px">
+    <div style="font-weight:700;color:#f5c518;margin-bottom:4px">📧 Reset by email</div>
+    <p style="margin:0 0 10px;color:#cfe4d6;font-size:.84rem">We send a reset link to the email on your account.</p>
+    <form method="post">
+      <input name="ident" placeholder="Your username or email" required autocomplete="off">
+      <button type="submit">Send reset link</button>
+    </form>
+  </div>
+
+  <div style="text-align:left;background:#0f1f3a;border:1px solid #2a3c5e;border-radius:12px;padding:14px">
+    <div style="font-weight:700;color:#f5c518;margin-bottom:4px">❓ Use security questions</div>
+    <p style="margin:0 0 10px;color:#cfe4d6;font-size:.84rem">Answer the questions you set, then choose a new password.</p>
+    <a href="{{ url_for('portal_auth.forgot') }}"
+       style="display:block;text-align:center;padding:12px;border-radius:999px;background:#fff;color:#1c2420;font-weight:800;text-decoration:none">Answer my questions</a>
+  </div>
+
+  <div class="alt">
+    <a href="{{ url_for('portal_auth.login') }}" style="color:#cfe4d6">← Back to login</a>
+  </div>
+</div>
+{% endblock %}

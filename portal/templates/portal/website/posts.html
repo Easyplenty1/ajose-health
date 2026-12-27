@@ -1,0 +1,42 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .wa-links a{color:#1c7a4a;font-weight:700;text-decoration:none;margin-right:16px}
+  .post-row{background:#ffffff;border:1px solid #d9e6dd;border-radius:10px;padding:16px;margin-bottom:12px}
+  .post-row h4{color:#1c7a4a;margin:0 0 4px}
+  .post-row .meta{color:#5e6e63;font-size:.8rem;margin-bottom:6px}
+  .post-row .body{color:#17271d;font-size:.9rem;white-space:pre-wrap;max-height:3.4em;overflow:hidden}
+  .post-row .draft{background:#c0392b;color:#fff;font-size:.7rem;padding:2px 8px;border-radius:999px;font-weight:700}
+  .post-row .actions{margin-top:10px}
+  .post-row .actions a,.post-row .actions button{font-size:.82rem;margin-right:12px;text-decoration:none;
+     color:#1e6fb0;background:none;border:0;cursor:pointer}
+  .newbtn{display:inline-block;background:#1c7a4a;color:#1c2420;padding:10px 20px;border-radius:999px;
+     font-weight:800;text-decoration:none;margin-bottom:18px}
+</style>
+<div style="margin-bottom:14px">
+  <a class="wa-links" href="{{ url_for('website_admin.inbox') }}" style="color:#1c7a4a;font-weight:700;text-decoration:none;margin-right:16px">📨 Messages</a>
+  <a href="{{ url_for('website_admin.posts') }}" style="color:#1c7a4a;font-weight:700;text-decoration:none;margin-right:16px">📰 Daily Posts</a>
+  <a href="{{ url_for('home') }}" style="color:#1c7a4a;font-weight:700;text-decoration:none;margin-right:16px">🌐 View website</a>
+  <a href="{{ url_for('website_admin.logout') }}" style="color:#e08;font-weight:700;text-decoration:none">Log out</a>
+</div>
+<h2 style="color:var(--gold)">📰 Daily Posts</h2>
+<p style="color:#17271d;margin-bottom:16px">Published posts appear on the website homepage.</p>
+<a class="newbtn" href="{{ url_for('website_admin.post_new') }}">+ New post</a>
+
+{% for p in posts %}
+  <div class="post-row">
+    <h4>{{ p.title }} {% if not p.published %}<span class="draft">DRAFT</span>{% endif %}</h4>
+    <div class="meta">{{ p.created_at.strftime('%d %b %Y, %H:%M') }} · by {{ p.author_name or 'n/a' }}</div>
+    <div class="body">{{ p.body }}</div>
+    <div class="actions">
+      <a href="{{ url_for('website_admin.post_edit', pid=p.id) }}">✏️ Edit</a>
+      <form method="post" action="{{ url_for('website_admin.post_delete', pid=p.id) }}"
+            style="display:inline" onsubmit="return confirm('Delete this post?')">
+        <button>🗑 Delete</button>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <p style="color:#5e6e63;text-align:center;padding:30px">No posts yet. Create your first one.</p>
+{% endfor %}
+{% endblock %}

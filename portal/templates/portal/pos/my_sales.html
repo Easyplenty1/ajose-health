@@ -1,0 +1,95 @@
+{% extends "portal/base.html" %}
+{% block title %}My Sales, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">🧾 My Sales</h1>
+
+<form class="toolbar">
+  <label style="color:var(--gold-soft)">From <input type="date" name="from" value="{{ d_from }}"></label>
+  <label style="color:var(--gold-soft)">To <input type="date" name="to" value="{{ d_to }}"></label>
+  <label style="color:var(--gold-soft)">Payment
+    <select name="pay">
+      <option value="">All</option>
+      <option {% if pay=='CASH' %}selected{% endif %}>CASH</option>
+      <option {% if pay=='TRANSFER' %}selected{% endif %}>TRANSFER</option>
+      <option {% if pay=='CARD' %}selected{% endif %}>CARD</option>
+      <option {% if pay=='POS' %}selected{% endif %}>POS</option>
+    </select>
+  </label>
+  <button class="btn btn-primary">Run</button>
+</form>
+
+<!-- KPI cards -->
+<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
+  <div class="kpi kpi-orders">
+    <div class="kpi-value">{{ rows|length }}</div>
+    <div class="kpi-label">MY RECEIPTS</div>
+  </div>
+  <div class="kpi kpi-revenue">
+    <div class="kpi-value">{{ total| portal_money }}</div>
+    <div class="kpi-label">MY TOTAL</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#10B981,#065F46)">
+    <div class="kpi-value">{{ services_total| portal_money }}</div>
+    <div class="kpi-label">💉 SERVICES</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#F59E0B,#92400E)">
+    <div class="kpi-value">{{ stock_total| portal_money }}</div>
+    <div class="kpi-label">📦 STOCK</div>
+  </div>
+  {% if refunds_total %}
+  <div class="kpi" style="background:linear-gradient(180deg,#c0392b,#7a1f1f)">
+    <div class="kpi-value">{{ refunds_total| portal_money }}</div>
+    <div class="kpi-label">↩ REFUNDS</div>
+  </div>
+  <div class="kpi" style="background:linear-gradient(180deg,#2563EB,#1E3A8A)">
+    <div class="kpi-value">{{ net_total| portal_money }}</div>
+    <div class="kpi-label">NET AFTER REFUNDS</div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">🧾 My receipts between {{ d_from }} and {{ d_to }}</div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Date / Time</th>
+        <th>Receipt #</th>
+        <th>Method</th>
+        <th class="text-center">Items</th>
+        <th class="text-right">Total</th>
+        <th class="text-center">Action</th>
+      </tr></thead>
+      <tbody>
+      {% for sale in rows %}
+        <tr>
+          <td>{{ sale.created_at| portal_dt }}</td>
+          <td>{{ sale.receipt_no }}</td>
+          <td>{{ sale.payment_method }}</td>
+          <td class="text-center">{{ sale.items|length }}</td>
+          <td class="text-right"><b>{{ sale.total| portal_money }}</b></td>
+          <td class="text-center">
+            <a class="btn btn-info" style="padding:4px 10px"
+               href="{{ url_for('portal_pos.receipt', sid=sale.id) }}"
+               target="_blank">🖨 Re-print</a>
+            {% if sale.returns %}
+              <span class="btn" style="padding:4px 10px;background:#7a3030;color:#fff" title="This receipt has a return">↩ returned</span>
+            {% else %}
+              <a class="btn" style="padding:4px 10px;background:#c0392b;color:#fff"
+                 href="{{ url_for('portal_pos.return_goods', sid=sale.id) }}">↩ Return</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted text-center" style="padding:20px">
+          You have no receipts in that date range.
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted" style="font-size:11px;text-align:center;margin-top:10px">
+  Every re-print is recorded in the audit log for accountability.
+</p>
+{% endblock %}

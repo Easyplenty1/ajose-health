@@ -1,0 +1,43 @@
+{% extends "portal/base.html" %}
+{% block home_banner %}{% include "portal/_home_offline_banner.html" %}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1 class="page-title" style="margin:0;flex:1">🩺 Doctor, Patients waiting</h1>
+  <a class="btn btn-primary" href="{{ url_for('portal_clinic.doctor_quick_rx') }}">
+    ⚡ Quick Prescription (no queue)
+  </a>
+</div>
+<table>
+  <thead><tr>
+    <th>Visit #</th><th>Time</th><th>Code</th><th>Patient</th><th>Complaint</th><th>Action</th>
+  </tr></thead>
+  <tbody>
+  {% for v in visits %}
+    <tr>
+      <td>{{ v.id }}</td>
+      <td>{{ v.visit_date| portal_dt }}</td>
+      <td>{{ v.patient.patient_code }}</td>
+      <td>{{ v.patient.full_name }}</td>
+      <td>{{ (v.complaint or '')[:80] }}</td>
+      <td>
+        <a class="btn btn-secondary" href="{{ url_for('portal_clinic.patient_folder', pid=v.patient_id) }}"
+           title="Patient folder: all reports &amp; trends">📁 Folder</a>
+        <a class="btn btn-secondary" href="{{ url_for('portal_clinic.patient_history', pid=v.patient_id) }}"
+           title="Previous records &amp; test PDFs">🗂 History</a>
+        <a class="btn btn-primary" href="{{ url_for('portal_clinic.doctor_consult', vid=v.id) }}">Open</a>
+        <form method="post" action="{{ url_for('portal_clinic.park_case') }}" style="display:inline"
+              onsubmit="this.note.value = prompt('Note (where you left off), optional:') || '';">
+          <input type="hidden" name="patient_id" value="{{ v.patient_id }}">
+          <input type="hidden" name="visit_id" value="{{ v.id }}">
+          <input type="hidden" name="label" value="{{ v.patient.full_name }}">
+          <input type="hidden" name="note" value="">
+          <button class="btn btn-warn" title="Set aside and see another patient">⏸ Park</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted text-center">No patients waiting.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

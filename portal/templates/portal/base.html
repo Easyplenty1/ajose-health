@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
+<meta name="theme-color" content="#15804A">
+{# The app runs in the browser only: no "install" / "Open in app" prompt.
+   Offline still works through the service worker below. #}
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register("{{ url_for('portal_main.service_worker') }}",
+        { scope: "{{ url_for('portal_main.index') }}" }).catch(function(){});
+    });
+  }
+</script>
+<link rel="icon" href="{{ url_for('portal_main.static', filename='img/favicon.ico') }}?v={{ ASSET_V }}" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('portal_main.static', filename='img/favicon-32.png') }}?v={{ ASSET_V }}">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('portal_main.static', filename='img/favicon-16.png') }}?v={{ ASSET_V }}">
+<link rel="apple-touch-icon" href="{{ url_for('portal_main.static', filename='img/apple-touch-icon.png') }}?v={{ ASSET_V }}">
+<link rel="stylesheet" href="{{ url_for('portal_main.static', filename='css/style.css') }}?v={{ ASSET_V }}">
+{% if LOGO_URL %}
+<style>
+  /* AJOSE logo watermark shown over every page, faint and non-blocking
+     (click-through). Painted on top so it stays visible even where the
+     page is full of white cards and tables. Hidden when printing. */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:9998; pointer-events:none;
+    background:url("{{ WATERMARK_URL or LOGO_URL }}") center center no-repeat;
+    background-size:min(82vw, 640px);
+    opacity:.12;
+  }
+  .app-main::before{ content:none !important; }
+  .app-main::after{ content:none !important; }
+  @media print{ body::before{ display:none !important; } }
+</style>
+{% endif %}
+<script>window.PORTAL_ROOT="{{ url_for('portal_main.index') }}".replace(/\/$/,"");</script>
+<style>
+  /* Offline status + queued-work UI */
+  .offline-badge{align-items:center;gap:6px;font-size:12px;font-weight:600;
+    padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .offline-badge{font-weight:500}
+  .offline-badge.waiting{background:#F1F1F1;color:#555;border:1px solid #D7D7D7}
+  .offline-badge.offline{background:#F1F1F1;color:#555;border:1px solid #CFCFCF}
+  .offline-badge.synced{background:#E7F3EC;color:#15804A;border:1px solid #BFE2CC}
+  .offline-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+    background:#15804A;color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;
+    z-index:10001;opacity:0;transition:opacity .35s, transform .35s;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:88vw}
+  .offline-toast.show{opacity:1;transform:translate(-50%,0)}
+  .offline-saved{position:fixed;inset:0;z-index:10002;background:rgba(10,40,25,.55);
+    display:flex;align-items:center;justify-content:center;padding:20px}
+  .offline-saved-card{background:#fff;border-radius:16px;max-width:420px;width:100%;
+    padding:28px 24px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .offline-saved-tick{width:64px;height:64px;border-radius:50%;background:#15804A;color:#fff;
+    font-size:34px;line-height:64px;margin:0 auto 14px}
+  .offline-saved-card h2{margin:0 0 8px;font-size:20px;color:#15804A}
+  .offline-saved-card p{margin:0 0 18px;font-size:15px;color:#333;line-height:1.5}
+  body.is-offline .app-header{box-shadow:inset 0 -3px 0 #E7C65A}
+  .offline-connect{background:#15804A;color:#fff;border:0;border-radius:999px;
+    font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer;white-space:nowrap}
+  .offline-connect:active{transform:scale(.97)}
+  .offline-connect.busy{opacity:.7;pointer-events:none}
+  .ro-banner{background:#FDF4E3;color:#7A4E00;border-bottom:1px solid #F0D9A8;
+    text-align:center;font-size:13px;font-weight:700;padding:6px 10px}
+  @media print{.offline-badge,.offline-toast,.offline-saved,.ro-banner,.home-offline-banner{display:none !important}}
+  .home-offline-banner{background:#FBF4E1;border:1px solid #EAD9A6;border-radius:12px;
+    padding:12px 14px;margin:0 0 14px}
+  .home-offline-banner .hob-text{font-size:13.5px;color:#7A5B12;line-height:1.5}
+  .home-offline-banner .hob-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .home-offline-banner .hob-connect{background:#15804A;color:#fff;border:0;border-radius:8px;
+    font-size:13px;font-weight:700;padding:9px 16px;cursor:pointer}
+  .home-offline-banner .hob-connect:active{transform:scale(.98)}
+  .home-offline-banner .hob-connect.busy{opacity:.7;pointer-events:none}
+  .home-offline-banner .hob-not{background:#fff;border:1px solid #15804A;color:#15804A;
+    border-radius:8px;font-size:13px;padding:9px 14px;cursor:pointer}
+  .home-offline-banner .hob-meta{font-size:12px;color:#7A5B12;margin-left:auto}
+</style>
+{% block head_extra %}{% endblock %}
+</head>
+<body class="first-load" data-uid="{{ current_user.id if current_user.is_authenticated else '0' }}">
+<script>
+  /* Remove the first-load flag shortly after load so the card slide-in plays
+     once per navigation and the 2-second auto-refresh does not replay it. */
+  window.addEventListener("load", function(){
+    setTimeout(function(){ document.body.classList.remove("first-load"); }, 1400);
+  });
+</script>
+{% if current_user.is_authenticated %}
+<header class="app-header">
+  {% if LOGO_URL %}
+    <img src="{{ LOGO_URL }}" alt="Logo" class="header-logo">
+  {% endif %}
+  <div class="brand">
+    <div class="brand-title">{{ CLINIC_NAME }} {{ CLINIC_TAGLINE }}</div>
+    <div class="brand-credit">{{ POWERED_BY }}</div>
+  </div>
+  <div class="header-right">
+    <button type="button" class="offline-connect" id="offlineConnect" style="display:none">⟳ Connect &amp; send</button>
+    <span class="offline-badge" id="offlineBadge" style="display:none"></span>
+    <span class="datetime" id="liveClock"></span>
+    <span class="role-pill">{{ current_user.role|upper }}: {{ current_user.username|upper }}</span>
+    <a href="{{ url_for('portal_auth.change_password') }}" class="btn btn-secondary"
+       style="padding:7px 12px;font-size:12px">🔑 Password</a>
+    <a href="{{ url_for('portal_auth.security_questions') }}" class="btn btn-secondary"
+       style="padding:7px 12px;font-size:12px"
+       title="Set or update security questions for password recovery">
+       ❓ Security Q's
+    </a>
+    <a href="{{ url_for('portal_auth.logout') }}" class="btn-logout">Logout</a>
+  </div>
+</header>
+{% if READ_ONLY %}
+<div class="ro-banner">👁 Online backup copy · view and print only · daily work is saved on the clinic PC</div>
+{% endif %}
+
+<nav class="nav-bar">
+  {% set role = current_user.role %}
+  {% if role == 'admin' %}
+    <a href="{{ url_for('portal_admin.dashboard') }}" class="{{ 'active' if request.endpoint=='admin.dashboard' }}">📊 Dashboard</a>
+    <a href="{{ url_for('portal_admin.users') }}"     class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.user') }}">👥 Users</a>
+    <a href="{{ url_for('portal_admin.stock') }}"     class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.stock') }}">🍱 Menu/Products</a>
+    <a href="{{ url_for('portal_admin.services') }}"  class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.service') }}">💉 Services</a>
+    <a href="{{ url_for('portal_admin.patients') }}"  class="{{ 'active' if request.endpoint=='admin.patients' }}">🩺 Patients</a>
+    <a href="{{ url_for('portal_admin.test_records') }}" class="{{ 'active' if request.endpoint=='admin.test_records' }}">🧪 Test Records</a>
+    <a href="{{ url_for('portal_pos.dashboard') }}"   class="{{ 'active' if request.endpoint and request.endpoint.startswith('pos.') }}">💰 POS</a>
+    <a href="{{ url_for('portal_pos.rx_pending') }}"   class="{{ 'active' if request.endpoint in ['pos.rx_pending','pos.rx_checkout'] }}">💊 Prescriptions{% if RX_PENDING_COUNT %} ({{ RX_PENDING_COUNT }}){% endif %}</a>
+    <a href="{{ url_for('portal_admin.earnings') }}"  class="{{ 'active' if request.endpoint=='admin.earnings' }}">💵 Earnings</a>
+    <a href="{{ url_for('portal_admin.weekly_accounts') }}"  class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.weekly') }}">📅 Weekly</a>
+    <a href="{{ url_for('portal_admin.monthly_accounts') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.monthly') }}">📆 Monthly</a>
+    <a href="{{ url_for('portal_admin.reports') }}"   class="{{ 'active' if request.endpoint=='admin.reports' }}">📈 Reports</a>
+    <a href="{{ url_for('portal_admin.partnership') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.partner') or request.endpoint=='admin.partnership' }}">🤝 Partnership</a>
+    <a href="{{ url_for('portal_admin.backup_restore') }}" class="{{ 'active' if request.endpoint in ['admin.backup_restore','admin.backup','admin.restore'] }}">☁ Backup</a>
+    <a href="{{ url_for('portal_admin.settings') }}"  class="{{ 'active' if request.endpoint=='admin.settings' }}">⚙ Settings</a>
+  {% elif role == 'cashier' %}
+    <a href="{{ url_for('portal_pos.dashboard') }}"   class="{{ 'active' if request.endpoint=='pos.dashboard' }}">💰 POS</a>
+    <a href="{{ url_for('portal_pos.rx_pending') }}"   class="{{ 'active' if request.endpoint in ['pos.rx_pending','pos.rx_checkout'] }}">💊 Prescriptions{% if RX_PENDING_COUNT %} ({{ RX_PENDING_COUNT }}){% endif %}</a>
+    <a href="{{ url_for('portal_pos.queue') }}"       class="{{ 'active' if request.endpoint=='pos.queue' }}">🧾 Billing Queue</a>
+    <a href="{{ url_for('portal_pos.cart') }}"        class="{{ 'active' if request.endpoint=='pos.cart' }}">🛒 Walk-in Sale</a>
+    <a href="{{ url_for('portal_pos.my_sales') }}"    class="{{ 'active' if request.endpoint=='pos.my_sales' }}">📜 My Sales</a>
+  {% elif role == 'doctor' %}
+    <a href="{{ url_for('portal_clinic.doctor_queue') }}" class="{{ 'active' if request.endpoint=='clinic.doctor_queue' }}">🩺 Patient Queue</a>
+    <a href="{{ url_for('portal_clinic.doctor_quick_rx') }}" class="{{ 'active' if request.endpoint=='clinic.doctor_quick_rx' }}">⚡ Quick Rx</a>
+    <a href="{{ url_for('portal_clinic.nurse_tests') }}" class="{{ 'active' if request.endpoint and 'test' in request.endpoint }}">🧪 Lab Tests</a>
+    <a href="{{ url_for('portal_clinic.parked_cases') }}" class="{{ 'active' if request.endpoint=='clinic.parked_cases' }}">📋 Parked{% if PARKED_COUNT %} ({{ PARKED_COUNT }}){% endif %}</a>
+    <a href="{{ url_for('portal_admin.patients') }}"      class="{{ 'active' if request.endpoint=='admin.patients' }}">👤 Patients</a>
+  {% elif role == 'nurse' %}
+    <a href="{{ url_for('portal_clinic.nurse_queue') }}"  class="{{ 'active' if request.endpoint=='clinic.nurse_queue' }}">📋 Vitals Queue</a>
+    <a href="{{ url_for('portal_clinic.nurse_rx_queue') }}" class="{{ 'active' if request.endpoint and 'rx' in request.endpoint }}">💊 Rx Queue</a>
+    <a href="{{ url_for('portal_clinic.nurse_services_bill') }}" class="{{ 'active' if request.endpoint=='clinic.nurse_services_bill' }}">💉 Services Bill</a>
+    <a href="{{ url_for('portal_clinic.nurse_tests') }}" class="{{ 'active' if request.endpoint and 'test' in request.endpoint }}">🧪 Lab Tests</a>
+    <a href="{{ url_for('portal_clinic.parked_cases') }}" class="{{ 'active' if request.endpoint=='clinic.parked_cases' }}">📋 Parked{% if PARKED_COUNT %} ({{ PARKED_COUNT }}){% endif %}</a>
+    <a href="{{ url_for('portal_clinic.nurse_register') }}" class="{{ 'active' if request.endpoint=='clinic.nurse_register' }}">➕ Register / New Visit</a>
+    <a href="{{ url_for('portal_admin.patients') }}"      class="{{ 'active' if request.endpoint=='admin.patients' }}">👤 Patients</a>
+  {% endif %}
+  <a href="{{ url_for('portal_messages.chat') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('messages.') }}">
+    💬 Staff Chat <span class="badge" id="navMsgBadge" style="display:none">0</span>
+  </a>
+</nav>
+{% endif %}
+
+<main class="app-main">
+  {% if current_user.is_authenticated %}
+  <div id="bioEnableBar" style="display:none;background:#E7F3EC;border:1px solid #BFE2CC;border-radius:12px;
+       padding:12px 14px;margin:0 0 14px;display:none;align-items:center;gap:12px;flex-wrap:wrap">
+    <span style="font-size:14px;color:#15804A;flex:1 1 220px">
+      🫆 Turn on fingerprint sign in on this device, so next time you open the app you can sign in with your fingerprint.
+    </span>
+    <button type="button" id="bioEnableYes" class="btn btn-primary" style="padding:8px 14px;font-size:13px">Turn on fingerprint</button>
+    <button type="button" id="bioEnableNo" class="btn btn-secondary" style="padding:8px 14px;font-size:13px">Not now</button>
+  </div>
+  {% endif %}
+  {% block home_banner %}{% endblock %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <ul class="flash-list">
+        {% for cat, msg in messages %}
+          <li class="flash-{{ cat }}">{{ msg }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+{% if current_user.is_authenticated %}
+  <!-- Container for the alarm popups (top-right) -->
+  <div id="alarmPopupHost"></div>
+
+  <!-- Floating "Enable sound" button, browsers block audio until user has clicked once.
+       It hides itself after the user clicks it. -->
+  <button id="alarmSoundEnable" type="button"
+          title="Click once to enable chat alarm sound on this device"
+          style="display:none;position:fixed;right:14px;bottom:14px;z-index:9000;
+                 background:var(--gold);color:var(--navy-darker);border:none;
+                 padding:10px 14px;border-radius:30px;font-weight:700;cursor:pointer;
+                 box-shadow:0 4px 14px rgba(0,0,0,.4)">
+    🔔 Enable chat sound
+  </button>
+
+  <script src="{{ url_for('portal_main.static', filename='js/clock.js') }}?v={{ ASSET_V }}"></script>
+  <script src="{{ url_for('portal_main.static', filename='js/chat.js') }}?v={{ ASSET_V }}"></script>
+  <script src="{{ url_for('portal_main.static', filename='js/autorefresh.js') }}?v={{ ASSET_V }}"></script>
+  <script src="{{ url_for('portal_main.static', filename='js/autosave.js') }}?v={{ ASSET_V }}"></script>
+  <script src="{{ url_for('portal_main.static', filename='js/offline_db.js') }}?v={{ ASSET_V }}"></script>
+  <script src="{{ url_for('portal_main.static', filename='js/offline.js') }}?v={{ ASSET_V }}"></script>
+{% endif %}
+{# these must also run on the sign-in and unlock pages (user not yet authenticated) #}
+<script src="{{ url_for('portal_main.static', filename='js/offline_auth.js') }}?v={{ ASSET_V }}"></script>
+<script src="{{ url_for('portal_main.static', filename='js/webauthn.js') }}?v={{ ASSET_V }}"></script>
+{% if current_user.is_authenticated %}
+<script>window.AJOSE_USER = {{ current_user.username|tojson }};</script>
+<script>
+/* Fingerprint sign in: offer to turn it on for this person on this device.
+   Once on, the login screen shows a fingerprint button that signs them straight in.
+   PC uses Windows Hello (no password kept). The phone app keeps the login on the
+   device (saved when they log in) so the fingerprint can replay it. */
+window.addEventListener("load", function(){
+  var bar = document.getElementById("bioEnableBar");
+  if(!bar) return;
+  var u = window.AJOSE_USER || "";
+  var isApp = !!(window.AJOSE && typeof window.AJOSE.bioUnlock === "function");
+  function enabledFor(){ try{ return localStorage.getItem("ajBioOn")==="1" && localStorage.getItem("ajBioUser")===u; }catch(e){ return false; } }
+  function markOn(){ try{ localStorage.setItem("ajBioOn","1"); localStorage.setItem("ajBioUser",u); }catch(e){} }
+  function hide(){ bar.style.display="none"; }
+  function dismissedToday(){ try{ return localStorage.getItem("ajBioAsk")==="off"; }catch(e){ return false; } }
+
+  function show(){ bar.style.display="flex"; }
+  var yes=document.getElementById("bioEnableYes"), no=document.getElementById("bioEnableNo");
+  if(no) no.addEventListener("click", function(){ try{localStorage.setItem("ajBioAsk","off");}catch(e){} hide(); });
+
+  function offerIfNeeded(){
+    if(!u || enabledFor() || dismissedToday()) { hide(); return; }
+    if(isApp){
+      // Phone app: the login was saved on the device when they signed in.
+      if(yes) yes.onclick=function(){ markOn(); hide();
+        if(window.AJOSE && typeof window.AJOSE.toast==="function"){} };
+      show();
+    } else if(window.AJOSEHello){
+      AJOSEHello.available().then(function(ok){
+        if(!ok){ hide(); return; }
+        if(yes) yes.onclick=function(){
+          yes.disabled=true; yes.textContent="Follow the Windows prompt...";
+          AJOSEHello.setup().then(function(j){
+            yes.disabled=false; yes.textContent="Turn on fingerprint";
+            if(j && j.ok){ markOn(); hide(); }
+          }).catch(function(){ yes.disabled=false; yes.textContent="Turn on fingerprint"; });
+        };
+        show();
+      });
+    } else { hide(); }
+  }
+  offerIfNeeded();
+});
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

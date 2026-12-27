@@ -1,0 +1,130 @@
+{% extends "portal/base.html" %}
+{% block content %}
+{% include 'portal/_doc_logo.html' %}
+<style>
+  .rep-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .rep-tabs a{padding:8px 18px;border-radius:999px;border:1.5px solid #c9a24a;
+     font-weight:700;font-size:.9rem;text-decoration:none}
+  .rep-tabs a.active{background:#174f31;color:#fff;border-color:#174f31}
+  .rep-tabs a:not(.active){color:#174f31;background:#fff}
+  .rep-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:18px}
+  .rep-toolbar .fld label{display:block;font-size:.76rem;font-weight:700;color:#174f31;margin-bottom:3px}
+  .rep-toolbar input[type=date]{padding:7px 10px;border:1px solid #ccc;border-radius:8px}
+  .exp{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .exp a,.exp button{padding:8px 14px;border-radius:8px;font-weight:700;font-size:.85rem;
+     text-decoration:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .exp .pdf{background:#c0392b;color:#fff} .exp .word{background:#2b5797;color:#fff}
+  .exp .xls{background:#1e7145;color:#fff} .exp .csv{background:#555;color:#fff}
+  .exp .print{background:#c9a24a;color:#1c2420}
+  table.rep{width:100%;border-collapse:collapse;font-size:.88rem;background:#fff}
+  table.rep th{background:#174f31;color:#fff;padding:9px 10px;text-align:right;font-size:.8rem}
+  table.rep th:first-child{text-align:left}
+  table.rep td{padding:8px 10px;text-align:right;border-bottom:1px solid #eee}
+  table.rep td:first-child{text-align:left;font-weight:600}
+  table.rep tr:nth-child(even) td{background:#f4f9f5}
+  table.rep tfoot td{background:#e3c878;font-weight:800;border-top:2px solid #174f31}
+  .rep-title{color:#174f31;margin-bottom:4px}
+  @media print{
+    @page{size:80mm auto;margin:2mm}
+    .rep-tabs,.rep-toolbar,.sidebar,header,nav,.exp,.no-print,.rep-title,table.rep{display:none!important}
+    .thermal{display:block!important}
+    body{background:#fff}
+  }
+  .thermal{display:none;width:76mm;margin:0 auto;color:#000;
+    font-family:-apple-system,"Segoe UI",Arial,sans-serif;font-size:9px;line-height:1.3;text-align:center}
+  .thermal .cn{font-weight:800;font-size:12px}
+  .thermal .tl{font-style:italic;font-size:8px}
+  .thermal .mt{font-size:8px}
+  .thermal hr{border:none;border-top:1px solid #000;margin:4px 0}
+  .thermal hr.d{border-top:1px dashed #000}
+  .thermal .t-title{font-weight:800;text-transform:uppercase;letter-spacing:2px;font-size:10px;margin:3px 0}
+  .thermal .t-period{font-size:8px;margin-bottom:3px}
+  .thermal .t-sec{font-weight:800;text-transform:uppercase;letter-spacing:.5px;font-size:8.5px;margin:6px 0 2px}
+  .thermal .t-row{display:flex;justify-content:space-between;gap:8px;padding:1px 0;text-align:left}
+  .thermal .t-strong{font-weight:800}
+  .thermal .t-item{border-bottom:1px dashed #000;padding:3px 0;text-align:left}
+  .thermal .t-item-h{font-weight:800;font-size:9px}
+</style>
+
+<h2 class="rep-title">📊 {{ title }}</h2>
+<p class="no-print" style="color:#5c6b60;margin-bottom:14px">
+  Totals are calculated live from your sales, every figure reflects the current data.</p>
+
+<div class="rep-tabs no-print">
+  {% for p in periods %}
+    <a href="{{ url_for('portal_admin.sales_reports', period=p, **{'from':d_from,'to':d_to}) }}"
+       class="{{ 'active' if p==period else '' }}">{{ p|title }}</a>
+  {% endfor %}
+</div>
+
+<form method="get" class="rep-toolbar no-print">
+  <input type="hidden" name="period" value="{{ period }}">
+  <div class="fld"><label>From</label><input type="date" name="from" value="{{ d_from }}"></div>
+  <div class="fld"><label>To</label><input type="date" name="to" value="{{ d_to }}"></div>
+  <button type="submit" style="padding:8px 16px;border-radius:8px;background:#174f31;color:#fff;border:0;font-weight:700;cursor:pointer">Apply</button>
+
+  <div class="exp">
+    {% set qs = {'from':d_from,'to':d_to} %}
+    <button type="button" class="print" onclick="window.print()">🖨️ Print</button>
+    <a class="pdf"  href="{{ url_for('portal_admin.sales_report_export', period=period, fmt='pdf',  **qs) }}">📄 PDF</a>
+    <a class="word" href="{{ url_for('portal_admin.sales_report_export', period=period, fmt='docx', **qs) }}">📝 Word</a>
+    <a class="xls"  href="{{ url_for('portal_admin.sales_report_export', period=period, fmt='xlsx', **qs) }}">📊 Excel</a>
+    <a class="csv"  href="{{ url_for('portal_admin.sales_report_export', period=period, fmt='csv',  **qs) }}">⬇️ CSV</a>
+  </div>
+</form>
+
+<div class="print-only" style="display:none">
+  <h3>{{ CLINIC_NAME }}</h3>
+</div>
+
+<div class="thermal">
+  <div class="cn">{{ CLINIC_NAME }}</div>
+  {% if CLINIC_TAGLINE %}<div class="tl">{{ CLINIC_TAGLINE }}</div>{% endif %}
+  {% if CLINIC_PHONE %}<div class="mt">Tel: {{ CLINIC_PHONE }}</div>{% endif %}
+  <hr>
+  <div class="t-title">{{ title }}</div>
+  {% if d_from or d_to %}<div class="t-period">{{ d_from }} to {{ d_to }}</div>{% endif %}
+  <hr>
+  {% if data %}
+  {% for r in data %}
+    <div class="t-item">
+      <div class="t-item-h">{{ r[0] }}{% if r[1] %} · {{ r[1] }}{% endif %}</div>
+      {% for i in range(2, headers|length) %}
+        <div class="t-row"><span>{{ headers[i] }}</span><span>{{ CURRENCY }}{{ "{:,.2f}".format(r[i]) }}</span></div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  <hr class="d">
+  <div class="t-sec">Totals</div>
+  <div class="t-item-h" style="text-align:left">{{ totals_row[0] }}{% if totals_row[1] %} · {{ totals_row[1] }}{% endif %}</div>
+  {% for i in range(2, headers|length) %}
+    <div class="t-row t-strong"><span>{{ headers[i] }}</span><span>{{ CURRENCY }}{{ "{:,.2f}".format(totals_row[i]) }}</span></div>
+  {% endfor %}
+  {% else %}
+  <div>No sales in this period.</div>
+  {% endif %}
+</div>
+
+<table class="rep">
+  <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for r in data %}
+      <tr>
+        <td>{{ r[0] }}</td>
+        <td>{{ r[1] }}</td>
+        {% for c in r[2:] %}<td>{{ CURRENCY }}{{ "{:,.2f}".format(c) }}</td>{% endfor %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ headers|length }}" style="text-align:center;color:#888;padding:26px">
+        No sales in this period.</td></tr>
+    {% endfor %}
+  </tbody>
+  {% if data %}
+  <tfoot><tr>
+    <td>{{ totals_row[0] }}</td>
+    <td>{{ totals_row[1] }}</td>
+    {% for c in totals_row[2:] %}<td>{{ CURRENCY }}{{ "{:,.2f}".format(c) }}</td>{% endfor %}
+  </tr></tfoot>
+  {% endif %}
+</table>
+{% endblock %}

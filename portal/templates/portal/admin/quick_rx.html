@@ -1,0 +1,65 @@
+{% extends "portal/base.html" %}
+{% block title %}Quick Rx, {{ patient.full_name }}{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width:900px">
+  <h2 style="color:var(--gold);margin-top:0">⚡ Quick Prescription</h2>
+
+  {% if patient.has_allergy_alert %}
+    <div style="background:#7F1D1D;color:#FECACA;padding:12px 16px;border-radius:6px;
+                margin-bottom:14px;border-left:6px solid #DC2626;font-weight:700">
+      ⚠ ALLERGY ALERT, {{ patient.allergies }}
+    </div>
+  {% endif %}
+
+  <!-- Patient summary -->
+  <div style="background:var(--navy-card-2);padding:12px 16px;border-radius:6px;margin-bottom:14px">
+    <div style="color:var(--gold);font-size:17px;font-weight:700">
+      {{ patient.full_name }} · {{ patient.patient_code }}
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:2px">
+      {% if patient.computed_age is not none %}{{ patient.computed_age }} yrs · {% endif %}
+      {{ patient.sex or '-' }} · {{ patient.phone or 'no phone' }}
+      {% if patient.blood_group %} · Blood: {{ patient.blood_group }}{% endif %}
+      {% if patient.genotype %} · Genotype: {{ patient.genotype }}{% endif %}
+    </div>
+    {% if patient.chronic_conditions %}
+      <div style="font-size:12px;color:#FEF3C7;margin-top:4px">
+        <b>Chronic:</b> {{ patient.chronic_conditions }}
+      </div>
+    {% endif %}
+    {% if patient.current_medications %}
+      <div style="font-size:12px;color:#FEF3C7;margin-top:2px">
+        <b>Current meds:</b> {{ patient.current_medications }}
+      </div>
+    {% endif %}
+  </div>
+
+  <p class="muted" style="font-size:12px;margin-bottom:14px">
+    A new visit will be created and sent straight to the nurse's
+    Rx Queue. The nurse will either give the medication or forward
+    the patient to the cashier.
+  </p>
+
+  <form method="post">
+    <div class="form-row">
+      <label>Complaint / reason (optional)</label>
+      <input name="complaint" placeholder="e.g. follow-up · refill · phone consult">
+    </div>
+    <div class="form-row">
+      <label>Diagnosis</label>
+      <textarea name="diagnosis" rows="2"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Prescription / Treatment plan *</label>
+      <textarea name="prescription" rows="8" required
+                placeholder="Drug name · dose · frequency · duration · instructions"></textarea>
+    </div>
+    <div class="form-actions">
+      <a href="{{ url_for('portal_admin.patients') }}" class="btn btn-secondary">Cancel</a>
+      <button class="btn btn-primary" style="padding:12px 22px;font-size:14px">
+        💊 Send Rx to Nurse →
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

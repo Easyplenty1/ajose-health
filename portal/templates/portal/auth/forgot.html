@@ -1,0 +1,68 @@
+{% extends "portal/base.html" %}
+{% block title %}Forgot password, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="login-bg" style="margin:-16px">
+  <div class="login-card">
+    <div class="login-emblem">
+      {% if LOGO_URL %}<img src="{{ LOGO_URL }}" alt="Logo">{% else %}🔑{% endif %}
+    </div>
+    <h1 class="login-title">Reset Password</h1>
+    <p class="login-tagline">Answer your security questions to set a new password</p>
+    <div class="login-divider"></div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash-list">
+          {% for cat, msg in messages %}
+            <li class="flash-{{ cat }}">{{ msg }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    {% if step == 1 %}
+      <!-- STEP 1: enter username -->
+      <form method="post">
+        <input type="hidden" name="step" value="1">
+        <label>Username</label>
+        <input type="text" name="username" required autofocus>
+        <button type="submit" class="login-btn">Continue →</button>
+      </form>
+    {% else %}
+      <!-- STEP 2: answer questions + set new password -->
+      <form method="post">
+        <input type="hidden" name="step" value="2">
+        <input type="hidden" name="username" value="{{ user.username }}">
+
+        <p style="color:var(--gold-soft);font-size:13px;margin-bottom:8px">
+          Answering for: <b style="color:var(--gold)">{{ user.full_name }}</b> ({{ user.username }})
+        </p>
+
+        <label>{{ user.sec_q1 }}</label>
+        <input type="text" name="a1" required autocomplete="off" autofocus>
+
+        <label>{{ user.sec_q2 }}</label>
+        <input type="text" name="a2" required autocomplete="off">
+
+        <div style="border-top:1px solid var(--gold);margin:14px 0;padding-top:10px">
+          <label>New password</label>
+          <input type="password" name="new" required minlength="4">
+
+          <label>Confirm new password</label>
+          <input type="password" name="confirm" required minlength="4">
+        </div>
+
+        <button type="submit" class="login-btn">🔑 Reset Password</button>
+      </form>
+    {% endif %}
+
+    <a href="{{ url_for('portal_auth.login') }}" class="login-forgot">← Back to login</a>
+
+    <div class="login-credit">
+      POWERED BY
+      <b>Engr. Isiaka Adigun. H.</b>
+      <span class="ep">♦ Easyplenty ♦</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

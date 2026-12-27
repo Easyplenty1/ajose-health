@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hand analysis Report, {{ info.name }}</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  *{ box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',Arial,sans-serif; }
+  body{ color:#222; background:#f1f5f2; }
+  .sheet{ position:relative; background:#fff; width:210mm; min-height:297mm; margin:14px auto;
+          padding:12mm 12mm; box-shadow:0 8px 24px rgba(0,0,0,.12); overflow:hidden; }
+  .wm{ position:fixed; top:50%; left:50%; width:150mm; height:150mm; transform:translate(-50%,-50%);
+       background:url("{{ WATERMARK_URL or LOGO_URL }}") center/contain no-repeat; opacity:.06; z-index:0;
+       -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .c{ position:relative; z-index:1; }
+  .rule{ border:0; border-top:1.4px solid #E8A33D; margin:4px 0; }
+  .marker{ text-align:right; font-size:10.5px; color:#333; padding:2px 0; }
+  .title{ text-align:center; font-size:21px; font-weight:500; color:#333; margin:6px 0 8px; }
+  .pinfo{ font-size:11.5px; line-height:1.7; }
+  .pinfo .r{ display:flex; justify-content:space-between; }
+  .sub{ font-weight:800; font-size:12.5px; margin:10px 0 6px; color:#222; }
+  table{ width:100%; border-collapse:collapse; font-size:10.5px; }
+  th,td{ border:1px solid #222; padding:4px 6px; vertical-align:middle; }
+  th{ background:#EFEFEF; font-weight:800; text-align:center; }
+  td.cat{ text-align:center; font-weight:600; width:24mm; }
+  td.item{ text-align:left; }
+  td.num{ text-align:center; }
+  td.blank{ background:#fff; }
+  .toolbar{ text-align:center; margin:10px; }
+  .btn{ background:#15804A; color:#fff; border:0; border-radius:8px; padding:10px 18px; font-weight:800; font-size:14px; cursor:pointer; text-decoration:none; }
+  .btn.sec{ background:#eef3ef; color:#333; margin-left:6px; }
+  @media print{ .toolbar{ display:none; } body{ background:#fff; } .sheet{ box-shadow:none; margin:0; } }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn" onclick="window.print()">🖨 Print / Save as PDF</button>
+    {% if rec and rec.pdf_filename %}<a class="btn sec" href="{{ url_for('portal_clinic.view_test_doc', tid=rec.id) }}">📄 Open original Quantum file</a>{% endif %}
+    <a class="btn sec" target="_blank" href="{{ url_for('portal_clinic.patient_hand_comparison', pid=patient.id) }}">📊 Hand items across visits</a>
+    <a class="btn sec" href="{{ url_for('portal_clinic.patient_folder', pid=patient.id) }}">← Back to folder</a>
+    <br>
+    <span style="font-size:13px;color:#555;margin:0 4px">Download:</span>
+    <a class="btn sec" href="{{ url_for('portal_clinic.patient_hand_report', pid=patient.id, tid=rec.id, fmt='pdf') }}">PDF</a>
+    <a class="btn sec" href="{{ url_for('portal_clinic.patient_hand_report', pid=patient.id, tid=rec.id, fmt='docx') }}">Word</a>
+    <a class="btn sec" href="{{ url_for('portal_clinic.patient_hand_report', pid=patient.id, tid=rec.id, fmt='xlsx') }}">Excel</a>
+  </div>
+
+  <div class="sheet">
+    <div class="wm"></div>
+    <div class="c">
+      <hr class="rule">
+      <div class="marker">The test results for reference only and not as a diagnostic conclusion.</div>
+      <div class="title">Hand analysis Report</div>
+      <div class="pinfo">
+        <div class="r">
+          <span>Name: {{ info.name }}&nbsp;&nbsp;&nbsp;&nbsp;Sex: {{ info.sex or '—' }}</span>
+          <span>Age: {{ info.age or '—' }}</span>
+        </div>
+        <div class="r">
+          <span>Figure: Standard body weight{% if info.height %}({{ info.height }}cm){% endif %}</span>
+          <span>Testing Time: {{ info.tested_at.strftime('%Y/%m/%d %H:%M') if info.tested_at else '—' }}</span>
+        </div>
+      </div>
+      <hr class="rule">
+      <div class="sub">About the problems of sub-health trends</div>
+
+      {% if groups|length == 0 %}
+        <p style="color:#777;margin-top:14px">The sub-health-trends summary could not be read from this file. Open the original Quantum file above. For this report to read, upload the original PDF the Quantum machine exports (with selectable text).</p>
+      {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th colspan="2">Testing Item</th>
+            <th>Normal Range</th>
+            <th>Actual Measurement Value</th>
+            <th>Testing Result</th>
+            <th>System</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for category, items in groups %}
+            {% for r in items %}
+            <tr>
+              {% if loop.first %}<td class="cat" rowspan="{{ items|length }}">{{ category }}</td>{% endif %}
+              <td class="item">{{ r.name }}</td>
+              <td class="num">{{ '%g'|format(r.low) }} - {{ '%g'|format(r.high) }}</td>
+              <td class="num">{{ '%g'|format(r.value) }}</td>
+              <td class="blank"></td>
+              <td class="blank"></td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

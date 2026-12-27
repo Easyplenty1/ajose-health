@@ -1,0 +1,147 @@
+{% extends "portal/base.html" %}
+{% block title %}Menu / Products, {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<h1 class="page-title">🍱 Menu / Products</h1>
+
+<!-- Category tabs -->
+<div class="cat-tabs">
+  <a href="{{ url_for('portal_admin.stock', cat='ALL', q=q) }}"
+     class="cat-tab {{ 'active' if cat=='ALL' }}">ALL</a>
+  {% for c in categories %}
+    <a href="{{ url_for('portal_admin.stock', cat=c, q=q) }}"
+       class="cat-tab cat-{{ c|lower }} {{ 'active' if cat==c }}">{{ c }}</a>
+  {% endfor %}
+</div>
+
+<!-- Import / Export bar -->
+<div style="background:var(--navy-card);border:1px solid var(--gold);border-radius:8px;
+            padding:10px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;
+            align-items:center">
+  <b style="color:var(--gold);font-size:13px">📤 Export:</b>
+  <a class="btn btn-info" style="padding:6px 12px"
+     href="{{ url_for('portal_admin.stock_export', fmt='xlsx') }}">📊 Excel</a>
+  <a class="btn btn-info" style="padding:6px 12px"
+     href="{{ url_for('portal_admin.stock_export', fmt='csv') }}">📄 CSV</a>
+
+  <span style="color:var(--gold-soft);margin:0 6px">|</span>
+
+  <b style="color:var(--gold);font-size:13px">📋 Templates:</b>
+  <a class="btn btn-secondary" style="padding:6px 12px"
+     href="{{ url_for('portal_admin.stock_template', fmt='xlsx') }}">⬇ Excel template</a>
+  <a class="btn btn-secondary" style="padding:6px 12px"
+     href="{{ url_for('portal_admin.stock_template', fmt='csv') }}">⬇ CSV template</a>
+
+  <span style="color:var(--gold-soft);margin:0 6px">|</span>
+
+  <b style="color:var(--gold);font-size:13px">📥 Import:</b>
+  <form method="post" action="{{ url_for('portal_admin.stock_import') }}"
+        enctype="multipart/form-data" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <input type="file" name="file" accept=".csv,.xlsx,.xls" required
+           style="background:white;color:var(--navy-darker);padding:4px 8px;border-radius:4px;border:none;font-size:12px">
+    <select name="mode" style="padding:6px 8px;border-radius:4px;border:none;font-size:12px">
+      <option value="merge">Merge (add new + update existing)</option>
+      <option value="replace">Replace all (deactivate then re-import)</option>
+    </select>
+    <button class="btn btn-warn" style="padding:6px 12px"
+            onclick="return confirm('Import products from this file? Make sure you downloaded a fresh template first.')">
+      ⬆ Upload
+    </button>
+  </form>
+</div>
+
+<!-- Toolbar -->
+<div class="stock-toolbar">
+  <button id="bulkDeleteBtn" class="btn-bulk-delete" disabled>🗑 Delete Selected</button>
+  <button id="selectAllBtn" class="btn-select-all">✔ Select All</button>
+  <form class="search-form" method="get">
+    <input type="hidden" name="cat" value="{{ cat }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="🔎 Search product…">
+    <button type="submit" class="btn-go">Go</button>
+  </form>
+  <span class="hint">✏ Click any underlined value to edit inline</span>
+  <a class="btn btn-primary" href="{{ url_for('portal_admin.stock_form') }}" style="margin-left:auto">+ Add product</a>
+</div>
+
+<!-- Stock table -->
+<div class="stock-table-wrap">
+  <table class="stock-table" id="stockTable">
+    <thead>
+      <tr>
+        <th class="col-check"><input type="checkbox" id="masterCheck"></th>
+        <th class="col-id">#</th>
+        <th>Name</th>
+        <th>Category</th>
+        <th class="text-right col-price">Price ({{ CURRENCY }})</th>
+        <th class="text-right col-price">Cost ({{ CURRENCY }})</th>
+        <th class="text-center col-num g-bottle">Bottle Qty</th>
+        <th class="text-center col-num g-pcs">Pcs/Btl</th>
+        <th class="text-center col-num g-piece">Piece Qty</th>
+        <th class="text-right col-price g-piece">Piece Price</th>
+        <th class="text-center col-actions">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in items %}
+        <tr data-id="{{ s.id }}">
+          <td class="col-check"><input type="checkbox" class="row-check" value="{{ s.id }}"></td>
+          <td class="col-id">{{ s.id }}</td>
+          <td><span class="inline-edit" data-field="name" data-type="str">{{ s.name }}</span></td>
+          <td>
+            <span class="cat-badge cat-{{ (s.category or '')|lower }}">
+              <span class="inline-edit" data-field="category" data-type="str">{{ s.category or 'n/a' }}</span>
+            </span>
+          </td>
+          <td class="text-right"><span class="inline-edit money" data-field="unit_price" data-type="float">{{ '{:,.0f}'.format(s.unit_price or 0) }}</span></td>
+          <td class="text-right"><span class="inline-edit money" data-field="cost_price" data-type="float">{{ '{:,.0f}'.format(s.cost_price or 0) }}</span></td>
+          <td class="text-center"><span class="inline-edit num" data-field="bottle_qty" data-type="int">{{ s.bottle_qty or 0 }}</span></td>
+          <td class="text-center"><span class="inline-edit num" data-field="pcs_per_bottle" data-type="int">{{ s.pcs_per_bottle or 1 }}</span></td>
+          <td class="text-center"><span class="inline-edit num" data-field="piece_qty" data-type="int">{{ s.piece_qty or 0 }}</span></td>
+          <td class="text-right"><span class="inline-edit money" data-field="piece_price" data-type="float">{{ '{:,.0f}'.format(s.piece_price or 0) }}</span></td>
+          <td class="col-actions">
+            <a class="btn-icon btn-icon-edit" href="{{ url_for('portal_admin.stock_form', sid=s.id) }}" title="Full edit">✏</a>
+            <form method="post" action="{{ url_for('portal_admin.stock_delete', sid=s.id) }}" style="display:inline"
+                  onsubmit="return confirm('Permanently delete {{ s.name|e }}?')">
+              <button class="btn-icon btn-icon-delete" title="Delete">🗑</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="muted text-center" style="padding:30px">
+          No products yet. Click <b>+ Add product</b> to create the first one.
+        </td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr class="grand-total-row">
+        <td colspan="4">
+          <b>GRAND TOTAL ({{ items|length }} item{{ 's' if items|length != 1 else '' }})</b>
+        </td>
+        <td class="text-right" id="gtSell"><b>{{ gt_sell| portal_money }}</b></td>
+        <td class="text-right" id="gtCost"><b>{{ gt_cost| portal_money }}</b></td>
+        <td class="text-center" id="gtBottles"><b>{{ gt_bottles }}</b></td>
+        <td></td>
+        <td class="text-center" id="gtPieces"><b>{{ gt_pieces }}</b></td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr class="grand-summary-row">
+        <td colspan="11" class="text-right" style="padding:10px 14px">
+          <span style="margin-right:18px">📦 Total Bottles: <b>{{ gt_bottles }}</b></span>
+          <span style="margin-right:18px">🧴 Total Pieces: <b>{{ gt_pieces }}</b></span>
+          <span style="margin-right:18px">💰 Cost Value: <b>{{ gt_cost| portal_money }}</b></span>
+          <span style="margin-right:18px">🏷 Sell Value: <b>{{ gt_sell| portal_money }}</b></span>
+          <span>📈 Profit: <b style="color:#10B981" id="gtProfit">{{ gt_profit| portal_money }}</b></span>
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<script>
+window.CURRENCY = "{{ CURRENCY }}";
+window.STOCK_INLINE_URL  = "{{ url_for('portal_admin.stock_inline', sid=0) }}";
+window.STOCK_BULK_DELETE = "{{ url_for('portal_admin.stock_delete_selected') }}";
+</script>
+<script src="{{ url_for('portal_main.static', filename='js/stock.js') }}"></script>
+{% endblock %}

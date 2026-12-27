@@ -1,0 +1,58 @@
+{% extends "portal/base.html" %}
+{% block title %}Report, {{ rec.patient.full_name }}{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+  <div>
+    <h2 style="margin:0;color:var(--gold)">📄 {{ rec.test_name }}</h2>
+    <div style="color:var(--text-muted);font-size:.9rem">
+      {{ rec.patient.full_name }} · {{ rec.patient.patient_code }}
+      {% if rec.abnormal_count %} · <b style="color:#c0392b">{{ rec.abnormal_count }} abnormal</b>{% endif %}
+    </div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <a class="btn btn-secondary" href="javascript:history.back()">← Back</a>
+    <a class="btn btn-success" href="{{ file_url }}?dl=1">💾 Download / Save</a>
+  </div>
+</div>
+
+{% if rec.extracted_summary %}
+<div style="background:#e7f7ee;border:1px solid #2faa6a;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#15804a;font-size:.86rem;white-space:pre-wrap">{{ rec.extracted_summary }}</div>
+{% endif %}
+
+{% if is_img %}
+  <div style="text-align:center;background:#fff;border:1px solid var(--navy-line);border-radius:8px;padding:8px">
+    <img src="{{ file_url }}" alt="Report" style="max-width:100%;height:auto">
+  </div>
+{% else %}
+  <div id="doc_canvas" style="background:#fff;border:1px solid var(--navy-line);border-radius:8px;padding:8px;text-align:center;min-height:200px">
+    <div style="padding:20px;color:#15804a">Loading report...</div>
+  </div>
+  <script src="{{ url_for('portal_main.static', filename='js/pdfjs/pdf.min.js') }}"></script>
+  <script>
+  (function () {
+    var box = document.getElementById('doc_canvas');
+    if (!window.pdfjsLib) { box.innerHTML = '<div style="padding:20px"><a href="{{ file_url }}" target="_blank">Open the PDF</a></div>'; return; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "{{ url_for('portal_main.static', filename='js/pdfjs/pdf.worker.min.js') }}";
+    pdfjsLib.getDocument("{{ file_url }}").promise.then(function (pdf) {
+      box.innerHTML = '';
+      var n = 1;
+      (function draw() {
+        if (n > pdf.numPages) return;
+        pdf.getPage(n).then(function (pg) {
+          var vp = pg.getViewport({ scale: 1 });
+          var scale = Math.min(1.7, (box.clientWidth - 24) / vp.width);
+          var v = pg.getViewport({ scale: scale });
+          var c = document.createElement('canvas');
+          c.width = v.width; c.height = v.height;
+          c.style.cssText = 'width:100%;height:auto;margin-bottom:8px;border-bottom:1px solid #eee';
+          box.appendChild(c);
+          pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise.then(function () { n++; draw(); });
+        });
+      })();
+    }).catch(function () {
+      box.innerHTML = '<div style="padding:20px"><a href="{{ file_url }}" target="_blank">Open the PDF in a new tab</a></div>';
+    });
+  })();
+  </script>
+{% endif %}
+{% endblock %}

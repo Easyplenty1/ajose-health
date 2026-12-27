@@ -1,0 +1,9 @@
+{% macro result_ticks(v) -%}
+  {%- if v and v.doctor_seen_at -%}
+    <span title="Seen by the doctor on {{ v.doctor_seen_at|portal_dt }}" style="color:#2b6cb0;font-weight:800;white-space:nowrap">✓✓ <span style="font-size:.72em;font-weight:700">seen</span></span>
+  {%- elif v and v.sent_doctor_at -%}
+    <span title="Sent to the doctor, not opened yet" style="color:#8a988f;font-weight:800;white-space:nowrap">✓✓ <span style="font-size:.72em;font-weight:700">sent</span></span>
+  {%- else -%}
+    <span title="Saved, not sent to the doctor" style="color:#8a988f;font-weight:800;white-space:nowrap">✓ <span style="font-size:.72em;font-weight:700">saved</span></span>
+  {%- endif -%}
+{%- endmacro %}

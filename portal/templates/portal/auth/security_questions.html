@@ -1,0 +1,58 @@
+{% extends "portal/base.html" %}
+{% block title %}Security Questions, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<form method="post" class="form-card" style="max-width:680px">
+  <h2 style="color:var(--gold);margin-top:0">🔑 Security Questions</h2>
+  <p class="muted" style="font-size:13px">
+    Pick two questions only you can answer. If you ever forget your password,
+    answer these correctly on the <b>Forgot Password</b> screen and you'll be
+    able to set a new password without needing the admin.
+  </p>
+
+  {% set qs = [
+    "What was the name of your first school?",
+    "What city were you born in?",
+    "What is your mother's maiden name?",
+    "What was the name of your first pet?",
+    "What was your childhood nickname?",
+    "What is the name of your hometown village?",
+    "What was the name of your best childhood friend?",
+    "What is your favourite food?",
+    "What was the brand of your first phone?",
+  ] %}
+
+  <div class="form-row">
+    <label>Question 1 *</label>
+    <select name="q1" required>
+      <option value="">Pick a question,</option>
+      {% for q in qs %}
+        <option {% if current_user.sec_q1 == q %}selected{% endif %}>{{ q }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-row">
+    <label>Answer 1 *</label>
+    <input name="a1" required autocomplete="off"
+           placeholder="Capitalisation doesn't matter">
+  </div>
+
+  <div class="form-row">
+    <label>Question 2 *</label>
+    <select name="q2" required>
+      <option value="">Pick a different question,</option>
+      {% for q in qs %}
+        <option {% if current_user.sec_q2 == q %}selected{% endif %}>{{ q }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-row">
+    <label>Answer 2 *</label>
+    <input name="a2" required autocomplete="off">
+  </div>
+
+  <div class="form-actions">
+    <a href="{{ url_for('portal_main.index') }}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">💾 Save questions</button>
+  </div>
+</form>
+{% endblock %}

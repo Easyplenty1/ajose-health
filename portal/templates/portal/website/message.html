@@ -1,0 +1,52 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<style>
+  .mv{max-width:720px}
+  .mv .card{background:#ffffff;border:1px solid #d9e6dd;border-radius:12px;padding:22px;margin-bottom:16px}
+  .mv .meta{color:#5e6e63;font-size:.86rem;margin-bottom:10px}
+  .mv .body{color:#fff;font-size:1rem;line-height:1.6;white-space:pre-wrap}
+  .mv h2{color:var(--gold)}
+  .mv label{display:block;color:#1c7a4a;font-weight:700;margin:0 0 6px}
+  .mv textarea{width:100%;min-height:120px;padding:12px;border-radius:10px;border:0;font-size:.95rem}
+  .mv .btn-send{background:#1c7a4a;color:#1c2420;border:0;padding:11px 22px;border-radius:999px;font-weight:800;cursor:pointer;margin-top:10px}
+  .mv .prev-reply{background:#e7f7ee;border:1px solid #1e7145;border-radius:10px;padding:16px;margin-bottom:16px}
+  .mv a.back{color:#17271d;text-decoration:none}
+</style>
+<div class="mv">
+  <p><a class="back" href="{{ url_for('website_admin.inbox') }}">← Back to messages</a></p>
+  <h2>Message from {{ m.name }}</h2>
+  <div class="card">
+    <div class="meta">
+      <b style="color:#5e6e63">Contact:</b> {{ m.contact or 'n/a' }}
+      {% if m.email %} · <b style="color:#5e6e63">Email:</b> {{ m.email }}{% endif %}<br>
+      <b style="color:#5e6e63">Received:</b> {{ m.created_at.strftime('%d %b %Y, %H:%M') }}
+    </div>
+    <div class="body">{{ m.body }}</div>
+  </div>
+
+  {% if m.replied_at %}
+    <div class="prev-reply">
+      <div style="color:#15804a;font-weight:700;margin-bottom:6px">
+        ✅ Replied {{ m.replied_at.strftime('%d %b %Y, %H:%M') }}
+        {% if m.reply_emailed %}· emailed{% else %}· saved (not emailed){% endif %}</div>
+      <div style="color:#fff;white-space:pre-wrap">{{ m.reply_body }}</div>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('website_admin.message_reply', mid=m.id) }}">
+    <label>{{ 'Reply again' if m.replied_at else 'Write a reply' }}</label>
+    <textarea name="reply" placeholder="Type your reply to {{ m.name }}…" required></textarea>
+    {% if m.email %}
+      <p style="color:#15804a;font-size:.82rem;margin:8px 0">Will be emailed to {{ m.email }} (if email is set up).</p>
+    {% else %}
+      <p style="color:#e0b84f;font-size:.82rem;margin:8px 0">No email on file, reply is saved; reach them via the contact they left.</p>
+    {% endif %}
+    <button class="btn-send" type="submit">Send reply</button>
+  </form>
+
+  <form method="post" action="{{ url_for('website_admin.message_delete', mid=m.id) }}"
+        onsubmit="return confirm('Delete this message permanently?')" style="margin-top:14px">
+    <button style="background:none;border:0;color:#e08;cursor:pointer">🗑 Delete message</button>
+  </form>
+</div>
+{% endblock %}

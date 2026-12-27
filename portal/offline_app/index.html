@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AJOSE Herbal Care</title>
+<style>
+  :root{--g:#15804A;--g2:#0f6e40;--ink:#143;--bg:#f4f7f5;--line:#D9E6DD;--muted:#5E6E63}
+  *{box-sizing:border-box;font-family:system-ui,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{margin:0;color:#17271D;position:relative;min-height:100vh;
+    background:
+      radial-gradient(1100px 560px at 90% -12%, rgba(47,170,106,.10), transparent 60%),
+      radial-gradient(900px 480px at -8% 112%, rgba(47,170,106,.08), transparent 55%),
+      #F4F8F4}
+  /* faint logo watermark over every screen (painted on top, click-through),
+     exactly like the online app, so it shows on all pages even over cards */
+  body::before{content:"";position:fixed;inset:0;z-index:9998;pointer-events:none;
+    background:url(ajose_logo.png) no-repeat center 45%;background-size:min(88vw,620px);opacity:.10}
+  @media print{ body::before{display:none} }
+  .top,.wrap{position:relative;z-index:1}
+  .top{background:rgba(255,255,255,.90);color:var(--g);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10;border-bottom:2px solid var(--g);box-shadow:0 1px 6px rgba(0,0,0,.06)}
+  .top .logo{width:34px;height:34px;border-radius:50%;background:#fff;color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--g)}
+  .top b{font-size:14px;line-height:1.15;color:var(--g)}.top .sub{font-size:11px;color:var(--muted)}
+  .top .who{margin-left:auto;font-size:11px;color:var(--muted);text-align:right}
+  .wrap{padding:14px;max-width:620px;margin:0 auto}
+  .card{background:rgba(255,255,255,.80);border:1px solid #e3e9e5;border-radius:14px;padding:16px;margin-bottom:14px}
+  h2{margin:2px 0 12px;color:var(--g);font-size:18px}
+  label{display:block;font-size:13px;color:#456;margin:10px 0 4px}
+  input,select{width:100%;padding:12px;border:1px solid #cdd6d1;border-radius:10px;font-size:15px;background:rgba(255,255,255,.88)}
+  button{background:var(--g);color:#fff;border:0;border-radius:10px;padding:13px 16px;font-size:15px;font-weight:700;width:100%;cursor:pointer}
+  button.sec{background:#eef3f0;color:var(--g2)}
+  button.ghost{background:transparent;color:var(--g2);text-decoration:underline;font-weight:600}
+  button:active{transform:scale(.99)}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .tile{background:rgba(255,255,255,.80);border:1px solid #e3e9e5;border-left:4px solid var(--g);border-radius:12px;padding:18px 10px;text-align:center;cursor:pointer;box-shadow:0 2px 10px rgba(20,60,40,.06)}
+  .tile:active{box-shadow:0 6px 16px rgba(20,60,40,.12)}
+  .tile .i{font-size:26px}.tile .t{font-size:13px;margin-top:8px;color:var(--g2);font-weight:700}
+  .pill{background:#FFF3CD;color:#7A5B00;border-radius:999px;font-size:12px;font-weight:700;padding:3px 9px}
+  .muted{color:#789;font-size:13px}
+  .hide{display:none}
+  .line{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+  .line input{padding:9px}
+  .line .q{flex:0 0 52px}.line .p{flex:0 0 82px}.line .x{flex:0 0 30px;background:none;color:#c0392b;border:0;font-weight:800;width:auto;padding:4px}
+  .tot{font-weight:700;font-size:16px;text-align:right;margin:6px 0}
+  .list-item{border-bottom:1px solid #eee;padding:9px 0;font-size:14px}
+  .res{border:1px solid #e3e9e5;border-radius:10px;max-height:46vh;overflow:auto;margin-top:8px}
+  .res .r{padding:10px 12px;border-bottom:1px solid #f0f0f0;cursor:pointer}
+  .res .r:last-child{border-bottom:0}
+  .res .r b{color:#143}.res .r .m{font-size:12px;color:#789}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#143;color:#fff;
+    padding:11px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;z-index:50;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  .banner{background:#FBF4E1;color:#7A5B12;border:1px solid #EAD9A6;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
+  .syncline{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#789;margin-top:6px}
+  .warn{background:#7F1D1D;color:#FECACA;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}
+  /* header logo image (match online emblem) */
+  .top .logo{overflow:hidden;padding:0}
+  .top .logo img{width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff}
+  /* ---- login screen, matched to the online look ---- */
+  body.on-login .top{display:none}
+  body.on-login{background:
+    radial-gradient(circle at 20% 15%, rgba(47,170,106,.14), transparent 50%),
+    radial-gradient(circle at 85% 85%, rgba(47,170,106,.12), transparent 52%),
+    linear-gradient(180deg,#F3FBF6 0%, #E4F3EA 100%) fixed}
+  body.on-login .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+  .lcard{width:100%;max-width:440px;background:rgba(255,255,255,.82);border:2px solid var(--g);border-radius:16px;
+    padding:26px 24px;box-shadow:0 18px 44px rgba(20,60,40,.18);margin:0}
+  .lemblem{width:108px;height:108px;margin:0 auto 14px;border-radius:50%;overflow:hidden;
+    background:radial-gradient(circle at 50% 38%,#fff 0%,#eafff3 70%,#d6f5e3 100%);
+    border:3px solid var(--g);box-shadow:0 6px 16px rgba(20,60,40,.18);
+    display:flex;align-items:center;justify-content:center}
+  .lemblem img{width:100%;height:100%;object-fit:contain}
+  .ltitle{text-align:center;color:var(--g);font-weight:800;font-size:17px;line-height:1.25;margin:0 0 3px}
+  .lsub{text-align:center;color:var(--g);font-weight:800;font-size:13px;margin:0 0 4px}
+  .ltag{text-align:center;color:#5E6E63;font-size:11.5px;font-style:italic;letter-spacing:.5px;margin:0 0 10px}
+  .ldiv{height:1px;background:#D9E6DD;margin:12px 0 16px}
+  .lcard label{color:var(--g);font-size:13px;font-weight:700;margin:12px 0 5px}
+  .lin{width:100%;padding:12px 14px;border:1px solid #cdd6d1;border-radius:24px;font-size:15px;background:#fff;color:#17271D}
+  .lpwrow{position:relative}
+  .lpwrow .eye{position:absolute;right:8px;top:6px;background:none;border:0;width:auto;color:#5E6E63;font-size:18px;padding:6px}
+  .lbtn{width:100%;padding:13px;border:0;border-radius:24px;background:linear-gradient(90deg,var(--g2),var(--g));
+    color:#fff;font-size:15px;font-weight:800;letter-spacing:.5px}
+  .lforgot{display:block;text-align:center;background:#fff;color:var(--g);padding:11px;border-radius:24px;
+    margin-top:10px;border:1px solid var(--g);font-weight:700;font-size:14px}
+  .lcredit{text-align:center;color:#5E6E63;font-size:12px;margin-top:16px;line-height:1.5}
+  .lcredit b{color:#17271D;display:block;margin-top:2px}
+  .lcredit .ep{color:var(--g)}
+  /* dashboard KPI tiles + stock alert (match online) */
+  .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+  .kpi{background:rgba(255,255,255,.82);border:1px solid var(--line);border-top:3px solid var(--g);border-radius:12px;padding:14px 12px;box-shadow:0 2px 10px rgba(20,60,40,.06)}
+  .kpi .v{color:var(--g);font-size:20px;font-weight:800}
+  .kpi .l{color:var(--muted);font-size:11px;margin-top:4px;text-transform:uppercase;letter-spacing:.3px}
+  .alertbox{background:#FDEAEA;border:1px solid #E7B4B4;border-radius:12px;padding:12px;margin:4px 0 12px}
+  .alertbox h3{margin:0 0 8px;color:#8A1C1C;font-size:14px}
+  .atable{width:100%;border-collapse:collapse;font-size:12.5px}
+  .atable th{text-align:left;color:#8A1C1C;border-bottom:1px solid #E7B4B4;padding:5px 4px;font-size:11px}
+  .atable td{border-bottom:1px solid #F0D5D5;padding:6px 4px;color:#4a1b1b}
+  .atag{display:inline-block;background:#F4C430;color:#5a4300;border-radius:999px;font-size:10px;font-weight:800;padding:2px 7px}
+  .atag.out{background:#DC2626;color:#fff}
+  /* earnings / reports */
+  .per{background:rgba(255,255,255,.82);border:1px solid var(--line);border-left:4px solid var(--g);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(20,60,40,.06)}
+  .per .pt{display:flex;justify-content:space-between;align-items:baseline}
+  .per .pt b{font-size:14px;color:#17271D}.per .pt .v{font-size:18px;font-weight:800;color:var(--g)}
+  .per .ps{font-size:12px;color:var(--muted);margin-top:4px}
+  .etable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  .etable th{text-align:left;color:var(--g);border-bottom:1px solid var(--line);padding:6px 4px;font-size:11px;text-transform:uppercase}
+  .etable td{border-bottom:1px solid #eef2ef;padding:6px 4px}
+  .etable td.n{text-align:right}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo" id="logo"><img src="ajose_logo.png" alt="Logo"></div>
+  <div><b id="clinicName">AJOSE ANAMERII HEALTH SOLUTION NIG LTD · AJOSE Herbal Care ·</b><div class="sub">🌿 Ajose health App · on this phone</div></div>
+  <div class="who" id="who"></div>
+</div>
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <div id="vLogin" class="lcard">
+    <div class="lemblem"><img src="ajose_logo.png" alt="Logo"></div>
+    <div class="ltitle">AJOSE ANAMERII HEALTH SOLUTION NIG LTD</div>
+    <div class="lsub">· AJOSE Herbal Care ·</div>
+    <div class="ltag">🌿 TRUSTED HERBAL CARE FOR TOTAL WELLNESS 🌿</div>
+    <div class="ldiv"></div>
+    <label>Username:</label>
+    <input id="lu" class="lin" autocapitalize="none" placeholder="">
+    <label>Password:</label>
+    <div class="lpwrow">
+      <input id="lp" class="lin" type="password" placeholder="">
+      <button type="button" class="eye" onclick="var e=document.getElementById('lp');e.type=e.type==='password'?'text':'password';">👁</button>
+    </div>
+    <div style="height:14px"></div>
+    <div style="display:flex;gap:8px;align-items:stretch">
+      <button class="lbtn" style="flex:1" onclick="doLogin()">LOGIN</button>
+      <button id="fpLogin" class="lbtn" style="display:none;flex:0 0 auto;width:56px;font-size:22px;background:#fff;color:var(--g);border:1px solid var(--g)" title="Log in with fingerprint" onclick="fpLoginTap()">🫆</button>
+    </div>
+    <div id="loginWeb" style="text-align:center;color:#15804A;font-size:13px;margin-top:8px"></div>
+    <a class="lforgot" onclick="show('vSettings')">Clinic PC address</a>
+    <div class="lcredit">POWERED BY<b>Engr. Isiaka Adigun. H.</b><span class="ep">♦ Easyplenty ♦</span></div>
+  </div>
+
+  <!-- HOME -->
+  <div id="vHome" class="card hide">
+    <div class="grid" id="homeGrid"></div>
+    <div style="height:10px"></div>
+    <div class="syncline"><span id="pendLine"></span><span id="lastLine"></span></div>
+    <div style="height:8px"></div>
+    <button class="ghost" onclick="logout()">Log out</button>
+  </div>
+
+  <!-- NURSE QUEUE -->
+  <div id="vNurseQueue" class="card hide">
+    <h2>🩺 Nurse queue (waiting for vitals)</h2>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="sec" style="flex:1" onclick="show('vReg')">➕ Register / New visit</button>
+      <button class="sec" style="flex:1" onclick="pick=null;$('pq').value='';show('vPatients');searchPatients()">👤 Patients</button>
+    </div>
+    <div class="res" id="nqRes"></div>
+    <div style="height:10px"></div>
+    <button class="ghost" onclick="show('vHome')">More (menu)</button>
+    <button class="ghost" onclick="logout()">Log out</button>
+  </div>
+
+  <!-- DASHBOARD (admin) -->
+  <div id="vDashboard" class="card hide">
+    <h2>Dashboard</h2>
+    <div id="dashKpis"></div>
+    <div id="dashAlert"></div>
+    <button onclick="printView('Dashboard', document.getElementById('dashKpis').innerHTML + document.getElementById('dashAlert').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- MENU / PRODUCTS -->
+  <div id="vProducts" class="card hide">
+    <h2>Menu / Products</h2>
+    <button id="prodNew" class="sec" style="display:none" onclick="editStock(0)">➕ New product</button>
+    <div id="prodIO" style="display:none;border:1px solid rgba(21,128,74,.25);border-radius:12px;padding:10px;margin:8px 0;background:rgba(231,243,236,.45)">
+      <div class="m" style="margin-bottom:6px">🌿 Export stock list</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="ghost" style="flex:1;min-width:70px" onclick="stockExport('xlsx')">Excel</button>
+        <button class="ghost" style="flex:1;min-width:70px" onclick="stockExport('csv')">CSV</button>
+        <button class="ghost" style="flex:1;min-width:70px" onclick="stockExport('pdf')">PDF</button>
+        <button class="ghost" style="flex:1;min-width:70px" onclick="stockExport('word')">Word</button>
+      </div>
+      <div class="m" style="margin:10px 0 6px">⬆️ Import products (Excel or CSV)</div>
+      <button class="ghost" style="width:100%;margin-bottom:6px" onclick="stockTemplate()">Download blank template</button>
+      <input type="file" id="prodImpFile" accept=".xlsx,.xls,.csv" style="width:100%;margin-bottom:6px">
+      <div style="display:flex;gap:6px">
+        <button style="flex:1" onclick="stockImport('merge')">Merge (add / update)</button>
+        <button class="sec" style="flex:1" onclick="stockImport('replace')">Replace all</button>
+      </div>
+    </div>
+    <input id="prodq" placeholder="Search product or category…" oninput="renderProducts()">
+    <div class="res" id="prodres"></div>
+    <div style="height:10px"></div>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- STOCK EDIT -->
+  <div id="vStockEdit" class="card hide">
+    <h2 id="seTitle">Product</h2>
+    <label>Name</label><input id="seName">
+    <label>Category</label><input id="seCat">
+    <label>Bottles in stock</label><input id="seBottle" inputmode="numeric">
+    <label>Pieces in stock</label><input id="sePiece" inputmode="numeric">
+    <label>Pieces per bottle</label><input id="sePpb" inputmode="numeric">
+    <label>Sell price per bottle</label><input id="seUnit" inputmode="numeric">
+    <label>Sell price per piece</label><input id="sePiecePrice" inputmode="numeric">
+    <label>Cost price</label><input id="seCost" inputmode="numeric">
+    <label>Reorder level</label><input id="seReorder" inputmode="numeric">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="seActive" style="width:auto"> Active (show on menu)</label>
+    <div style="height:12px"></div>
+    <button onclick="stockSave()">Save product</button>
+    <button class="ghost" onclick="show('vProducts');renderProducts()">Back</button>
+  </div>
+
+  <!-- SERVICES -->
+  <div id="vServices" class="card hide">
+    <h2>Services</h2>
+    <input id="svcq" placeholder="Search service…" oninput="renderServices()">
+    <div class="res" id="svcres"></div>
+    <div style="height:10px"></div>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- EARNINGS -->
+  <div id="vEarnings" class="card hide">
+    <h2>Earnings</h2>
+    <div id="earnBody"></div>
+    <button onclick="printView('Earnings', document.getElementById('earnBody').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- WEEKLY -->
+  <div id="vWeekly" class="card hide">
+    <h2>Weekly takings</h2>
+    <div id="weekBody"></div>
+    <button onclick="printView('Weekly takings', document.getElementById('weekBody').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- MONTHLY -->
+  <div id="vMonthly" class="card hide">
+    <h2>Monthly takings</h2>
+    <div id="monthBody"></div>
+    <button onclick="printView('Monthly takings', document.getElementById('monthBody').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- REPORTS -->
+  <div id="vReports" class="card hide">
+    <h2>Reports</h2>
+    <div id="repBody"></div>
+    <button onclick="printView('Reports', document.getElementById('repBody').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- HUB (share to phones) -->
+  <div id="vHub" class="card hide">
+    <h2>🌿 Share to phones (Hub)</h2>
+    <div id="hubBody"></div>
+  </div>
+
+  <!-- USERS -->
+  <div id="vUsers" class="card hide">
+    <h2>Users</h2>
+    <button id="userNew" class="sec" style="display:none" onclick="editUser(0)">➕ New user</button>
+    <div class="res" id="usersRes"></div>
+    <div style="height:10px"></div>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- USER EDIT -->
+  <div id="vUserEdit" class="card hide">
+    <h2 id="ueTitle">User</h2>
+    <label>Full name</label><input id="ueFull">
+    <label>Username (for login)</label><input id="ueUser" autocapitalize="none">
+    <label>Role</label>
+    <select id="ueRole"><option value="nurse">Nurse</option><option value="doctor">Doctor</option><option value="cashier">Cashier</option><option value="admin">Admin</option></select>
+    <label id="uePwLabel">Password</label>
+    <input id="uePass" type="password" placeholder="Set a password">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="ueActive" style="width:auto" checked> Active (can log in)</label>
+    <div style="height:12px"></div>
+    <button onclick="userSave()">Save user</button>
+    <button class="ghost" onclick="show('vUsers');renderUsers()">Back</button>
+  </div>
+
+  <!-- STAFF CHAT -->
+  <div id="vChat" class="card hide">
+    <h2>🌿 Staff chat</h2>
+    <div id="chatBox" style="max-height:52vh;overflow:auto;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px">
+      <input id="chatMsg" placeholder="Type a message…" style="flex:1" onkeydown="if(event.key==='Enter')sendChat()">
+      <button style="flex:0 0 auto;width:72px" onclick="sendChat()">Send</button>
+    </div>
+    <div style="height:8px"></div>
+    <button class="sec" onclick="openWhatsApp()">💬 Open in WhatsApp</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- QUANTUM -->
+  <div id="vQuantum" class="card hide">
+    <h2>🧪 Quantum report</h2>
+    <p class="muted" id="qWho">Pick the Quantum PDF from the machine. It reads the values and fills the form.</p>
+    <input type="file" id="qFile" accept="application/pdf,.pdf" onchange="qPick()">
+    <div id="qStatus" class="muted" style="margin-top:8px"></div>
+    <div id="qOut"></div>
+    <div id="qActions" style="display:none">
+      <button onclick="qSave()">Save this reading</button>
+      <button class="sec" onclick="qCompare()">Compare with past</button>
+    </div>
+    <div style="height:8px"></div>
+    <button class="ghost" onclick="show(selPatient?'vRecord':'vHome');if(selPatient)openRecord(selPatient.id)">Back</button>
+  </div>
+
+  <!-- QUANTUM COMPARE -->
+  <div id="vQCompare" class="card hide">
+    <h2>🧪 Quantum comparison</h2>
+    <div id="qcOut"></div>
+    <button onclick="printView('Quantum comparison', document.getElementById('qcOut').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vQuantum')">Back</button>
+  </div>
+
+  <!-- PATIENTS -->
+  <div id="vPatients" class="card hide">
+    <h2>Patients</h2>
+    <input id="pq" placeholder="Search name, phone or code…" oninput="searchPatients()">
+    <div class="res" id="pres"></div>
+    <div style="height:12px"></div>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- PATIENT RECORD -->
+  <div id="vRecord" class="card hide">
+    <h2 id="recName">Patient</h2>
+    <div id="recBody"></div>
+    <div style="height:12px"></div>
+    <button onclick="printView('Patient record: '+(document.getElementById('recName').textContent||''), document.getElementById('recBody').innerHTML)">🖨 Print / Save PDF</button>
+    <button class="ghost" onclick="show('vPatients')">Back</button>
+  </div>
+
+  <!-- VITALS -->
+  <div id="vVitals" class="card hide">
+    <h2>Vitals</h2>
+    <div class="muted" id="vitWho" style="margin-bottom:8px"></div>
+    <div class="row">
+      <div><label>Temperature (°C)</label><input id="vTemp" inputmode="decimal"></div>
+      <div><label>Blood pressure</label><input id="vBp" placeholder="120/80"></div>
+    </div>
+    <div class="row">
+      <div><label>Pulse (bpm)</label><input id="vPulse" inputmode="numeric"></div>
+      <div><label>SpO2 (%)</label><input id="vSpo2" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label>Blood sugar</label><input id="vSugar" inputmode="decimal"></div>
+      <div><label>Weight (kg)</label><input id="vWeight" inputmode="decimal"></div>
+    </div>
+    <label>Notes</label><input id="vNotes">
+    <div style="height:12px"></div>
+    <button onclick="saveVital()">Save on phone</button>
+    <button class="ghost" onclick="show('vPatients')">Back</button>
+  </div>
+
+  <!-- CONSULTATION -->
+  <div id="vConsult" class="card hide">
+    <h2>Doctor consultation</h2>
+    <div class="muted" id="conWho" style="margin-bottom:8px"></div>
+    <label>Diagnosis</label><input id="cDiag">
+    <label>Prescription / treatment</label>
+    <textarea id="cRx" rows="4" style="width:100%;padding:12px;border:1px solid #cdd6d1;border-radius:10px;font-size:15px"></textarea>
+    <div style="height:12px"></div>
+    <button onclick="saveConsult()">Save on phone</button>
+    <button class="ghost" onclick="show('vPatients')">Back</button>
+  </div>
+
+  <!-- REGISTER -->
+  <div id="vReg" class="card hide">
+    <h2>Register patient</h2>
+    <label>Full name *</label><input id="rName">
+    <div class="row">
+      <div><label>Phone</label><input id="rPhone"></div>
+      <div><label>Age</label><input id="rAge" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label>Sex</label><select id="rSex"><option value="">—</option><option>M</option><option>F</option></select></div>
+      <div><label>Blood group</label><input id="rBlood" placeholder="e.g. O+"></div>
+    </div>
+    <label>Address</label><input id="rAddr">
+    <label>Allergies (leave empty if none)</label><input id="rAllergy">
+    <label>Complaint</label><input id="rComplaint">
+    <div style="height:12px"></div>
+    <button onclick="saveReg()">Save on phone</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- PHARMACY SALE -->
+  <div id="vSale" class="card hide">
+    <h2>Pharmacy sale</h2>
+    <input id="stockq" placeholder="Search a product to add…" oninput="searchStock()">
+    <div class="res" id="stockres" style="max-height:30vh"></div>
+    <div style="height:10px"></div>
+    <div id="lines"></div>
+    <button class="sec" onclick="addFreeLine()">+ Add item by hand</button>
+    <div class="tot" id="saleTot">Total ₦0</div>
+    <label>Payment</label>
+    <select id="sPay"><option>CASH</option><option>TRANSFER</option><option>POS</option><option>CARD</option></select>
+    <div style="height:12px"></div>
+    <button onclick="saveSale()">Save &amp; print receipt</button>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- PENDING -->
+  <div id="vPending" class="card hide">
+    <h2>Waiting to send</h2>
+    <p class="muted" style="margin-top:0">These are saved on this phone and go to the PC on their own when it is in reach.</p>
+    <div id="pendList"></div>
+    <div style="height:12px"></div>
+    <button class="ghost" onclick="show('vHome')">Back</button>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="vSettings" class="card hide">
+    <h2>Settings</h2>
+    <label>Clinic PC or hub address</label>
+    <p class="muted">Used only when sending. Example: http://10.144.44.26:5000 or the hub phone address.</p>
+    <input id="sv" placeholder="http://10.144.44.26:5000">
+    <div style="height:12px"></div>
+    <label>Staff WhatsApp group link or number</label>
+    <p class="muted">A group invite link (chat.whatsapp.com/…) or a number with country code (e.g. 2347015583317). Used by the Open in WhatsApp button.</p>
+    <input id="waLink" placeholder="chat.whatsapp.com/…  or  2347015583317">
+    <div style="height:12px"></div>
+    <label>Admin WhatsApp number</label>
+    <p class="muted">Every user gets a Message admin button that opens WhatsApp to this number. Use a number with country code (e.g. 2348079021767).</p>
+    <input id="adminWa" placeholder="2348079021767">
+    <div style="height:12px"></div>
+    <label>Clinic web address</label>
+    <p class="muted">Shown on the sign in screen. Example: www.ajose.com</p>
+    <input id="ajWeb" placeholder="www.ajose.com">
+    <div style="height:16px"></div>
+
+    <div style="border:1px solid rgba(21,128,74,.25);border-radius:12px;padding:12px;background:rgba(231,243,236,.45)">
+      <label>🌿 Google cloud sync (connect every device over the internet)</label>
+      <p class="muted">Paste the Web app link from Google and a secret word. Use the same link and word on every phone and the PC.</p>
+      <input id="cloudUrl" placeholder="https://script.google.com/macros/s/…/exec">
+      <div style="height:8px"></div>
+      <input id="cloudSecret" placeholder="Secret word (same on every device)">
+      <div style="height:8px"></div>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cloudOn" style="width:auto"> Turn on cloud sync</label>
+      <div style="height:10px"></div>
+      <div style="display:flex;gap:8px">
+        <button style="flex:1" onclick="cloudNow()">Sync now</button>
+        <button class="ghost" style="flex:1" onclick="cloudBackup()">Send backup to Drive</button>
+      </div>
+      <div id="cloudStatus" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div style="height:12px"></div>
+    <button onclick="saveServer()">Save</button>
+    <div style="height:16px"></div>
+    <label>Back up everything on this phone</label>
+    <p class="muted">Saves a full backup of this phone's clinic (users, stock, sales, patients and more) that can be restored here or on the PC.</p>
+    <button class="sec" onclick="backupPhone()">💾 Back up this phone now</button>
+    <div style="height:16px"></div>
+    <label>Restore from a PC backup file</label>
+    <p class="muted">Load the whole clinic from a PC backup (the JSON from Admin, Backup) when you cannot reach the PC. This replaces this phone's copy.</p>
+    <input type="file" id="bkFile" accept="application/json,.json" onchange="restoreFromBackup()">
+    <div id="bkStatus" class="muted" style="margin-top:8px"></div>
+    <div style="height:8px"></div>
+    <button class="ghost" onclick="show(sess?'vHome':'vLogin')">Back</button>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="pdf.min.js"></script>
+<script src="scrypt.js"></script>
+<script src="xlsx.full.min.js"></script>
+<script>
+try{ if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js"; } }catch(e){}
+var KNOWN = { admin:"admin", nurse:"nurse", doctor:"doctor", cashier:"cashier" };
+var DEFAULT_SERVER = "http://10.144.44.26:5000";
+/* Automatic connect: once the Google script is deployed, put its /exec link and
+   secret word here. Every fresh phone then connects to Google on its own, with
+   no pasting. Leave blank until the link is ready. */
+var DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbyZ5Qrg33Lwdq7slpiiPQP5KSLO8i5NHJvvawpgbZ_xYjrNyLJw78vejJQlRe6M_ESb/exec";
+var DEFAULT_CLOUD_SECRET = "ajose2026";
+var sess = null;        // {u,p,role}
+var sale = [];          // current sale lines
+var VIEWS = ["vLogin","vHome","vNurseQueue","vQuantum","vQCompare","vDashboard","vProducts","vStockEdit","vServices","vEarnings","vWeekly","vMonthly","vReports","vHub","vUsers","vUserEdit","vChat","vPatients","vRecord","vVitals","vConsult","vReg","vSale","vPending","vSettings"];
+var pick = null;        // when set ('vitals'|'consult'), picking a patient opens that form
+var selPatient = null;  // the patient chosen for vitals/consult
+
+function $(id){ return document.getElementById(id); }
+function show(id){ VIEWS.forEach(function(v){ $(v).classList.add("hide"); }); $(id).classList.remove("hide"); try{document.body.classList.toggle("on-login", id==="vLogin");}catch(e){} try{window.AJ_SAFE_SWITCH=(["vHome","vLogin","vPending","vNurseQueue","vDashboard","vProducts","vServices","vEarnings","vWeekly","vMonthly","vReports","vPatients","vRecord"].indexOf(id)>=0);}catch(e){} window.scrollTo(0,0); }
+function toast(m){ var t=$("toast"); t.textContent=m; t.classList.add("show"); setTimeout(function(){t.classList.remove("show");},2600); }
+function money(n){ return "₦"+(Math.round(n)).toLocaleString(); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+function serverBase(){ return (localStorage.getItem("ajserver")||DEFAULT_SERVER).replace(/\/+$/,""); }
+function openPortal(){ location.href = serverBase()+"/portal/"; }
+function saveServer(){ var v=$("sv").value.trim(); if(v){ if(!/^https?:\/\//.test(v)){ var isLocal=/^(localhost|127\.|10\.|192\.168\.|172\.)/.test(v)||/^\d+\.\d+\.\d+\.\d+/.test(v); v=(isLocal?"http://":"https://")+v; } localStorage.setItem("ajserver", v.replace(/\/+$/,"")); }
+  try{ var w=($("waLink")?$("waLink").value.trim():""); localStorage.setItem("ajWaLink", w); }catch(e){}
+  try{ localStorage.setItem("ajAdminWa", ($("adminWa")?$("adminWa").value.trim():"")); }catch(e){}
+  try{ localStorage.setItem("ajWeb", ($("ajWeb")?$("ajWeb").value.trim():"")); }catch(e){}
+  try{ localStorage.setItem("ajCloudUrl", ($("cloudUrl")?$("cloudUrl").value.trim():"")); }catch(e){}
+  try{ localStorage.setItem("ajCloudSecret", ($("cloudSecret")?$("cloudSecret").value.trim():"")); }catch(e){}
+  try{ localStorage.setItem("ajCloudOn", ($("cloudOn")&&$("cloudOn").checked)?"1":""); }catch(e){}
+  toast("Saved"); if($("cloudOn")&&$("cloudOn").checked){ try{cloudSync();}catch(e){} } show(sess?"vHome":"vLogin"); }
+
+/* ---- Message the admin directly on WhatsApp (every user) ---- */
+function adminWaNum(){ var n=(localStorage.getItem("ajAdminWa")||"2348079021767"); return (n||"").replace(/[^0-9]/g,""); }
+function clinicWeb(){ var w=localStorage.getItem("ajWeb"); return (w==null?"www.ajose.com":w); }
+function waAdmin(){
+  var num=adminWaNum();
+  if(!num){ toast("Admin has not set the admin WhatsApp number yet."); return; }
+  var who=(sess?((sess.u||"")+(sess.role?(" ("+sess.role+")"):"")):"");
+  var text="Hello Admin, this is "+who+". ";
+  var url="https://wa.me/"+num+"?text="+encodeURIComponent(text);
+  if(window.AJOSE && typeof AJOSE.openExternal==="function"){ AJOSE.openExternal(url); }
+  else { try{ window.open(url,"_blank"); }catch(e){} }
+}
+
+/* ===== Google cloud sync: connect every device over the internet ===== */
+function cloudUrl(){ return (localStorage.getItem("ajCloudUrl")||"").trim(); }
+function cloudSecret(){ return (localStorage.getItem("ajCloudSecret")||"").trim(); }
+function cloudIsOn(){ return !!localStorage.getItem("ajCloudOn") && !!cloudUrl(); }
+function _stamp(row){ if(row){ row.updated_at=Date.now(); } return row; }
+function _mergeCloudTables(remote){
+  if(!remote) return;
+  var m=mirror(); m.tables=m.tables||{};
+  Object.keys(remote).forEach(function(name){
+    var inc=remote[name]; if(!Array.isArray(inc)) return;
+    var cur=Array.isArray(m.tables[name])?m.tables[name]:[];
+    var byId={}, order=[];
+    cur.forEach(function(o){ if(o&&o.id!=null){ byId[String(o.id)]=o; order.push(String(o.id)); } });
+    inc.forEach(function(o){
+      if(!o||o.id==null) return; var id=String(o.id); var old=byId[id];
+      if(!old){ byId[id]=o; order.push(id); return; }
+      if((+o.updated_at||0) >= (+old.updated_at||0)) byId[id]=o;
+    });
+    m.tables[name]=order.map(function(id){ return byId[id]; });
+  });
+  setMirror(m);
+}
+var _cloudBusy=false;
+async function cloudSync(){
+  if(!cloudIsOn() || _cloudBusy) return false;
+  _cloudBusy=true;
+  try{
+    var res=await fetch(cloudUrl(), { method:"POST", body: JSON.stringify({
+      secret:cloudSecret(), op:"sync", tables:(mirror().tables||{}) }) });
+    var j=await res.json();
+    if(j && j.ok){ _mergeCloudTables(j.tables); localStorage.setItem("ajCloudAt", String(Date.now()));
+      try{ if($("cloudStatus")) $("cloudStatus").textContent="Cloud synced "+hhmm(); }catch(e){}
+      try{ refreshHome(); }catch(e){} _cloudBusy=false; return true; }
+    try{ if($("cloudStatus")) $("cloudStatus").textContent=(j&&j.error)?("Cloud: "+j.error):"Cloud sync failed"; }catch(e){}
+  }catch(e){ try{ if($("cloudStatus")) $("cloudStatus").textContent="Cloud: no internet"; }catch(x){} }
+  _cloudBusy=false; return false;
+}
+function cloudNow(){
+  if(!cloudUrl()){ toast("Paste the Google Web app link first"); return; }
+  toast("Syncing to Google…"); cloudSync().then(function(ok){ toast(ok?"Cloud synced.":"Could not reach Google. Check internet and the link."); });
+}
+async function cloudBackup(){
+  if(!cloudUrl()){ toast("Paste the Google Web app link first"); return; }
+  toast("Sending backup to Drive…");
+  try{
+    var res=await fetch(cloudUrl(), { method:"POST", body: JSON.stringify({ secret:cloudSecret(), op:"backup", tables:(mirror().tables||{}) }) });
+    var j=await res.json();
+    toast((j&&j.ok)?("Backup saved in Drive: "+(j.folder||"AJOSE Backups")):"Backup failed: "+((j&&j.error)||"no internet"));
+  }catch(e){ toast("Could not reach Google."); }
+}
+
+/* ---- Strong full backup of everything on this phone (PC-compatible) ---- */
+function buildPhoneBackup(){
+  var t=mirror().tables||{};
+  var pay={_meta:{format:"easyplenty-pos-backup",version:1,created_at:new Date().toISOString(),by:(sess&&sess.u)||"phone",source:"Ajose health App (phone)"}};
+  pay.users = t.staff||[];
+  pay.staff_users = t.staff||[];   // same staff under both names so any restorer finds them
+  ["patients","visits","vitals","prescriptions","stock","services","sales","sale_items","settings","parked_carts","test_records","messages"].forEach(function(k){ pay[k]=t[k]||[]; });
+  // include the phone's own waiting-to-send work so nothing is lost
+  pay._phone_outbox = (typeof pendingItems==="function")?pendingItems():[];
+  return JSON.stringify(pay);
+}
+function backupPhone(){
+  var json=buildPhoneBackup();
+  var name="ajose_phone_backup_"+new Date().toISOString().slice(0,10).replace(/-/g,"")+".json";
+  try{
+    if(window.AJOSE && typeof AJOSE.shareBackup==="function"){ AJOSE.shareBackup(name, json); toast("Backup ready to save or share."); return; }
+    if(window.AJOSE && typeof AJOSE.saveBackup==="function"){ AJOSE.saveBackup(name, json); toast("Backup saved to Downloads, AJOSE."); return; }
+  }catch(e){}
+  try{ var a=document.createElement("a"); a.href="data:application/json;charset=utf-8,"+encodeURIComponent(json); a.download=name; document.body.appendChild(a); a.click(); a.remove(); toast("Backup downloaded."); }catch(e){ toast("Could not make the backup."); }
+}
+
+/* ---- Restore the whole clinic from a PC backup JSON file ---- */
+async function restoreFromBackup(){
+  var f=$("bkFile").files[0]; if(!f) return;
+  $("bkStatus").textContent="Reading the backup…";
+  try{
+    var txt=await f.text(); var data=JSON.parse(txt);
+    var meta=data._meta||{};
+    if(meta.format && String(meta.format).indexOf("easyplenty")<0){ $("bkStatus").textContent="This is not an AJOSE / Easyplenty PC backup file."; return; }
+    // map the PC backup tables into the phone's clinic copy
+    function T(n){ return Array.isArray(data[n])?data[n]:[]; }
+    var cur=(mirror().tables)||{};
+    // Keep anything the backup does not include: use the backup's rows when it
+    // has them, otherwise keep what is already on this phone, so a restore never
+    // silently deletes users, chat, stock or anything else.
+    function pick(backupRows, existing){ return (backupRows&&backupRows.length)?backupRows:(existing||[]); }
+    // Chat is always merged (never lost), matched by id.
+    var oldMsgs=Array.isArray(cur.messages)?cur.messages:[];
+    var seenM={}, msgs=[];
+    oldMsgs.concat(T("messages")).forEach(function(m){ if(m&&m.id!=null&&!seenM[m.id]){ seenM[m.id]=1; msgs.push(m); } });
+    var bkStaff=(Array.isArray(data.users)&&data.users.length)?data.users:T("staff_users");
+    var tables={
+      patients:pick(T("patients"),cur.patients), visits:pick(T("visits"),cur.visits), vitals:pick(T("vitals"),cur.vitals),
+      prescriptions:pick(T("prescriptions"),cur.prescriptions), stock:pick(T("stock"),cur.stock), services:pick(T("services"),cur.services),
+      sales:pick(T("sales"),cur.sales), sale_items:pick(T("sale_items"),cur.sale_items),
+      staff:pick(bkStaff,cur.staff), test_records:pick(T("test_records"),cur.test_records),
+      settings:pick(T("settings"),cur.settings), parked_carts:pick(T("parked_carts"),cur.parked_carts), messages:msgs
+    };
+    var cn=""; T("settings").forEach(function(s){ var k=(s.key||s.name||"").toLowerCase(); if(k==="clinic_name"||k==="name") cn=s.value||s.val||""; });
+    var mir={ clinic_name: cn || (mirror().clinic_name||""), tables:tables };
+    setMirror(mir);
+    try{ localStorage.setItem("ajlastpull", new Date().toISOString()); }catch(e){}
+    var n=tables.patients.length;
+    $("bkStatus").textContent="Restored. "+n+" patients and the full clinic are now on this phone.";
+    toast("Clinic restored from the PC backup.");
+    try{ if(typeof refreshHome==="function") refreshHome(); }catch(e){}
+  }catch(e){ $("bkStatus").textContent="Could not read this file. Make sure it is the PC backup JSON."; }
+}
+
+/* ---- local clinic copy (pulled from the PC) ---- */
+function mirror(){ try{ return JSON.parse(localStorage.getItem("ajmirror")||"{}"); }catch(e){ return {}; } }
+function setMirror(m){ localStorage.setItem("ajmirror", JSON.stringify(m)); }
+function tbl(name){ var m=mirror(); return (m.tables&&m.tables[name])||[]; }
+function lastPull(){ return localStorage.getItem("ajlastpull")||""; }
+
+/* ---- queue of work saved on the phone ---- */
+function loadQ(){ try{ return JSON.parse(localStorage.getItem("ajcq")||"[]"); }catch(e){ return []; } }
+function saveQ(q){ localStorage.setItem("ajcq", JSON.stringify(q)); refreshHome(); }
+function pendingItems(){ return loadQ().filter(function(x){ return x.status!=="sent"; }); }
+
+/* ---- auth (offline first; real password verified on Connect) ---- */
+function _hex(bytes){ var s=""; for(var i=0;i<bytes.length;i++){ s+=("0"+bytes[i].toString(16)).slice(-2); } return s; }
+// Verify a password against the PC's stored hash (werkzeug scrypt or pbkdf2), offline.
+async function verifyPassword(password, stored){
+  try{
+    if(!stored) return false;
+    var parts=String(stored).split("$");
+    if(parts.length!==3) return false;
+    var enc=new TextEncoder();
+    if(parts[0].indexOf("scrypt")===0 && window.scrypt && window.scrypt.scrypt){
+      var m=parts[0].split(":"); var N=+m[1],r=+m[2],P=+m[3];
+      var dk=await window.scrypt.scrypt(enc.encode(password), enc.encode(parts[1]), N, r, P, 64);
+      return _hex(dk)===parts[2];
+    }
+    if(parts[0].indexOf("pbkdf2")===0 && crypto.subtle){
+      var mm=parts[0].split(":"); var iters=+mm[2]||260000;
+      var key=await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+      var bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(parts[1]),iterations:iters,hash:"SHA-256"}, key, (parts[2].length/2)*8);
+      return _hex(new Uint8Array(bits))===parts[2];
+    }
+  }catch(e){}
+  return false;
+}
+async function doLogin(){
+  var u=$("lu").value.trim(), p=$("lp").value;
+  if(!u || !p){ toast("Enter username or email, and password"); return; }
+  var key=u.toLowerCase();
+  var staff = tbl("staff").filter(function(s){ return (s.username||"").toLowerCase()===key || (s.email||"").toLowerCase()===key; })[0];
+  var role;
+  if(staff){
+    if(staff.active===false){ toast("That account is turned off."); return; }
+    if(staff.password){
+      toast("Checking…");
+      var ok=await verifyPassword(p, staff.password);
+      if(!ok){ toast("Username, email or password is wrong."); return; }
+    }
+    role = staff.role;
+    u = staff.username || u;
+  } else {
+    // No matching staff. Allow the built-in demo logins only on a fresh phone
+    // (no clinic copy yet); once staff are loaded, a real account is required.
+    if(tbl("staff").length>0){ toast("Username or password is wrong."); return; }
+    role = KNOWN[u.toLowerCase()];
+    if(!role){ toast("Username or password is wrong."); return; }
+  }
+  sess = { u:u, p:p, role:role };
+  sessionStorage.setItem("ajsess", JSON.stringify(sess));
+  // remember for fingerprint unlock on this phone (behind the device lock)
+  try { localStorage.setItem("ajCreds", JSON.stringify({u:u,p:p,role:role})); localStorage.setItem("ajLastUser", u); } catch(e){}
+  enterHome();
+}
+function logout(){ sess=null; sessionStorage.removeItem("ajsess"); $("lp").value=""; show("vLogin"); showFpIfAny(); }
+
+/* Fingerprint login for the built-in offline app: the native app runs the
+   phone fingerprint, then calls window.onBioSuccess here to open the saved
+   account with no password typing. Works with no server. */
+function showFpIfAny(){
+  var b=$("fpLogin"); if(!b) return;
+  var hasCreds=false; try{ hasCreds = !!localStorage.getItem("ajCreds"); }catch(e){}
+  b.style.display = (window.AJOSE && typeof window.AJOSE.bioUnlock==="function" && hasCreds) ? "" : "none";
+}
+function fpLoginTap(){
+  if(window.AJOSE && typeof window.AJOSE.bioUnlock==="function"){ try{ window.AJOSE.bioUnlock(); }catch(e){ toast("Fingerprint not available."); } }
+  else { toast("Fingerprint is only on the phone app."); }
+}
+window.onBioSuccess = function(){
+  var c=null; try{ c=JSON.parse(localStorage.getItem("ajCreds")||"null"); }catch(e){}
+  if(!c || !c.u){ toast("Log in once with your password first, then fingerprint will work."); return; }
+  sess = { u:c.u, p:c.p, role:c.role||(KNOWN[c.u.toLowerCase()]||"nurse") };
+  sessionStorage.setItem("ajsess", JSON.stringify(sess));
+  enterHome();
+};
+
+var MODULES = [
+  {id:"dash",  t:"Dashboard",        i:"📊", roles:["admin"], go:function(){ show("vDashboard"); renderDashboard(); }},
+  {id:"prod",  t:"Menu / Products",  i:"📦", roles:["admin","cashier"], go:function(){ $("prodq").value=""; show("vProducts"); renderProducts(); }},
+  {id:"svc",   t:"Services",         i:"💉", roles:["admin","cashier"], go:function(){ $("svcq").value=""; show("vServices"); renderServices(); }},
+  {id:"earn",  t:"Earnings",         i:"💵", roles:["admin"], go:function(){ show("vEarnings"); renderEarnings(); }},
+  {id:"week",  t:"Weekly",           i:"🗓", roles:["admin"], go:function(){ show("vWeekly"); renderWeekly(); }},
+  {id:"month", t:"Monthly",          i:"📆", roles:["admin"], go:function(){ show("vMonthly"); renderMonthly(); }},
+  {id:"rep",   t:"Reports",          i:"📈", roles:["admin"], go:function(){ show("vReports"); renderReports(); }},
+  {id:"hub",   t:"Share to phones",  i:"📡", roles:["admin"], go:function(){ show("vHub"); renderHub(); }},
+  {id:"users", t:"Users",            i:"👥", roles:["admin"], go:function(){ show("vUsers"); renderUsers(); }},
+  {id:"set",   t:"Settings",         i:"⚙", roles:["admin"], go:function(){ $("sv").value=serverBase(); try{$("waLink").value=localStorage.getItem("ajWaLink")||"";}catch(e){} try{$("adminWa").value=adminWaNum();$("ajWeb").value=clinicWeb();}catch(e){} try{$("cloudUrl").value=cloudUrl();$("cloudSecret").value=cloudSecret();$("cloudOn").checked=cloudIsOn();if($("cloudStatus")){var a=localStorage.getItem("ajCloudAt");$("cloudStatus").textContent=a?("Last cloud sync "+new Date(+a).toLocaleString()):"";}}catch(e){} show("vSettings"); }},
+  {id:"nq",    t:"Nurse queue",      i:"🩺", roles:["nurse","admin"], go:function(){ show("vNurseQueue"); renderNurseQueue(); }},
+  {id:"chat",  t:"Staff chat",       i:"💬", roles:["admin","nurse","doctor","cashier"],go:function(){ show("vChat"); openChat(); }},
+  {id:"waadmin",t:"Message admin (WhatsApp)", i:"📲", roles:["admin","nurse","doctor","cashier"], go:waAdmin},
+  {id:"reg",   t:"Register patient", i:"➕", roles:["nurse","admin","doctor"], go:function(){ show("vReg"); }},
+  {id:"pts",   t:"Patients",         i:"👤", roles:["nurse","admin","doctor","cashier"], go:function(){ pick=null; show("vPatients"); searchPatients(); }},
+  {id:"quan",  t:"Quantum report",   i:"🧪", roles:["nurse","admin","doctor"], go:function(){ qReset(); show("vQuantum"); }},
+  {id:"vit",   t:"Vitals",           i:"🩺", roles:["nurse","admin"],go:function(){ pick="vitals"; show("vPatients"); searchPatients(); toast("Pick a patient to take vitals"); }},
+  {id:"con",   t:"Consultation",     i:"🩻", roles:["doctor","admin"], go:function(){ pick="consult"; show("vPatients"); searchPatients(); toast("Pick a patient to consult"); }},
+  {id:"sale",  t:"Pharmacy sale",    i:"💊", roles:["cashier","admin"], go:function(){ newSale(); }},
+  {id:"pend",  t:"Waiting to send",  i:"⏳", roles:["nurse","admin","doctor","cashier"], go:function(){ show("vPending"); renderPend(); }},
+];
+function enterHome(){
+  $("who").textContent = sess.u+" · "+sess.role;
+  var cn = (mirror().clinic_name)||""; if(cn) $("clinicName").textContent = cn;
+  var grid=$("homeGrid"); grid.innerHTML="";
+  MODULES.forEach(function(mo){
+    if(mo.roles.indexOf(sess.role)<0 && sess.role!=="admin") return;
+    var d=document.createElement("div"); d.className="tile";
+    d.innerHTML='<div class="i">'+mo.i+'</div><div class="t">'+esc(mo.t)+'</div>';
+    d.onclick=mo.go; grid.appendChild(d);
+  });
+  refreshHome();
+  // Nurses open straight into the waiting-for-vitals queue, like the desktop.
+  if(sess.role==="nurse"){ show("vNurseQueue"); renderNurseQueue(); }
+  else if(sess.role==="cashier"){ newSale(); }
+  else if(sess.role==="admin"){ show("vDashboard"); renderDashboard(); }
+  else { show("vHome"); }
+  autoSync();
+}
+function hhmmB(v){ var d=new Date(v); if(isNaN(d)) return ""; return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+function refreshHome(){
+  var n=pendingItems().length;
+  var lp=lastPull();
+  if($("pendLine")) $("pendLine").textContent = n>0 ? "\u2713 Saved on this phone" : "";
+  if($("lastLine")) $("lastLine").textContent = lp ? ("\u2713 Synced "+hhmmB(lp)) : "";
+}
+
+/* ---- admin dashboard, from the phone's clinic copy (same figures as the PC) ---- */
+function _todayStr(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function _isToday(iso){ return iso && String(iso).slice(0,10)===_todayStr(); }
+function renderDashboard(){
+  var stock=tbl("stock").filter(function(s){return s.active!==false;});
+  var sales=tbl("sales"), items=tbl("sale_items");
+  var todaySales=sales.filter(function(s){return _isToday(s.created_at);});
+  var saleById={}; todaySales.forEach(function(s){saleById[s.id]=s;});
+  var nOrders=todaySales.length;
+  var revenue=todaySales.reduce(function(a,s){return a+(+s.total||0);},0);
+  function byMethod(m){ return todaySales.filter(function(s){return String(s.payment_method||"").toUpperCase()===m;}).reduce(function(a,s){return a+(+s.total||0);},0); }
+  var cash=byMethod("CASH"), transfer=byMethod("TRANSFER"), card=byMethod("CARD")+byMethod("POS");
+  var costById={}; stock.forEach(function(s){costById[s.id]=+s.cost_price||0;});
+  // profit uses each sale item's own cost (like the PC); fall back to the stock cost
+  var profit=0; items.forEach(function(it){ if(saleById[it.sale_id]){ var cp=(it.cost_price!=null?+it.cost_price:(costById[it.item_id]||0)); profit+=((+it.unit_price||0)-cp)*(+it.qty||0); } });
+  var invCost=0,invSell=0,bottles=0,pieces=0;
+  stock.forEach(function(s){ var bq=+s.bottle_qty||0,pq=+s.piece_qty||0;
+    invCost+=bq*(+s.cost_price||0); invSell+=bq*(+s.unit_price||0)+pq*(+s.piece_price||0); bottles+=bq; pieces+=pq; });
+  var low=[],out=[];
+  stock.forEach(function(s){ var bq=+s.bottle_qty||0,pq=+s.piece_qty||0,rl=+s.reorder_level||0;
+    if(bq===0&&pq===0) out.push(s); else if(bq<=rl) low.push(s); });
+  low.sort(function(a,b){return (+a.bottle_qty||0)-(+b.bottle_qty||0);});
+  var reorderN=low.length+out.length;
+  var kpis=[[nOrders,"Today's orders"],[money(revenue),"Total revenue"],[money(profit),"Total profit"],
+    [money(cash),"Cash"],[money(transfer),"Transfer"],[money(card),"ATM / POS"],
+    [stock.length,"Products on menu"],[bottles+" btls · "+pieces+" pcs","Stock on hand"],
+    [money(invCost),"Inventory cost value"],[money(invSell),"Inventory sell value"],[reorderN,"Items needing reorder"]];
+  $("dashKpis").innerHTML='<div class="kpis">'+kpis.map(function(k){return '<div class="kpi"><div class="v">'+k[0]+'</div><div class="l">'+esc(k[1])+'</div></div>';}).join("")+'</div>';
+  var alertRows=out.map(function(s){return [s,"OUT"];}).concat(low.map(function(s){return [s,"LOW"];}));
+  if(!alertRows.length){ $("dashAlert").innerHTML='<p class="muted">No stock items need attention.</p>'; return; }
+  var rows=alertRows.map(function(r){var s=r[0];var sell=(+s.bottle_qty||0)*(+s.unit_price||0)+(+s.piece_qty||0)*(+s.piece_price||0);
+    return '<tr><td><span class="atag'+(r[1]==="OUT"?" out":"")+'">'+r[1]+'</span></td><td>'+esc(s.name||"")+'</td><td>'+esc(s.category||"")+'</td><td>'+(+s.bottle_qty||0)+'</td><td>'+(+s.piece_qty||0)+'</td><td>'+(+s.reorder_level||0)+'</td><td>'+money(sell)+'</td></tr>';}).join("");
+  $("dashAlert").innerHTML='<div class="alertbox"><h3>\u26A0 Stock alert, items that need attention</h3><table class="atable"><tr><th>Status</th><th>Name</th><th>Category</th><th>Btl</th><th>Pcs</th><th>Reorder</th><th>Sell left</th></tr>'+rows+'</table></div>';
+}
+
+/* ---- Nurse queue (waiting for vitals), like the desktop ---- */
+function vitalsDone(){ try{ return JSON.parse(localStorage.getItem("ajVitalsDone")||"[]"); }catch(e){ return []; } }
+function markVitalsDone(key){ try{ var a=vitalsDone(); if(a.indexOf(key)<0){ a.push(key); localStorage.setItem("ajVitalsDone", JSON.stringify(a.slice(-500))); } }catch(e){} }
+function renderNurseQueue(){
+  var done=vitalsDone(), box=$("nqRes");
+  var pts=tbl("patients"), byId={}; pts.forEach(function(p){ byId[p.id]=p; });
+  var rows=[];
+  // 1) visits from the clinic copy that are waiting for a nurse
+  tbl("visits").filter(function(v){ return String(v.status||"").toUpperCase()==="WAITING_NURSE"; }).forEach(function(v){
+    var key="v"+v.id; if(done.indexOf(key)>=0) return;
+    var p=byId[v.patient_id]||{};
+    rows.push({ name:p.full_name||"Patient", code:p.patient_code||"", complaint:v.complaint||"", time:(v.visit_date||"").slice(0,16).replace("T"," "),
+                sel:{id:p.id, full_name:p.full_name}, doneKey:key, allergy:p.allergies });
+  });
+  // 2) patients registered on any phone, not yet at the PC, still need vitals
+  poolPatients().forEach(function(x){
+    var key="r"+x._idem; if(done.indexOf(key)>=0) return;
+    var d=x.data||{};
+    rows.push({ name:d.full_name||"Patient", code:"not sent yet", complaint:d.complaint||"", time:"",
+                sel:{_pending:true,_ref:x._idem,full_name:d.full_name}, doneKey:key, allergy:d.allergy });
+  });
+  if(!rows.length){ box.innerHTML='<p class="muted">No one is waiting for vitals right now.</p>'; return; }
+  window._nqRows=rows;
+  box.innerHTML=rows.map(function(r,i){
+    var al = r.allergy ? ' · <span class="warn">⚠ allergy</span>' : "";
+    return '<div class="r"><b>'+esc(r.name)+'</b> '+(r.code==="not sent yet"?'<span class="pill">not sent yet</span>':esc(r.code))+al+
+      (r.complaint?('<div class="m">'+esc(r.complaint)+'</div>'):"")+(r.time?('<div class="m">'+esc(r.time)+'</div>'):"")+
+      '<div style="display:flex;gap:6px;margin-top:8px">'+
+        '<button class="sec" style="flex:1" onclick="nqVitals('+i+')">🩺 Vitals</button>'+
+        '<button class="ghost" style="flex:1" onclick="nqHistory('+i+')">History</button>'+
+      '</div></div>';
+  }).join("");
+}
+function nqVitals(i){
+  var r=(window._nqRows||[])[i]; if(!r) return;
+  selPatient=r.sel; window._nqDoneKey=r.doneKey;
+  $("vTemp").value=$("vBp").value=$("vPulse").value=$("vSpo2").value=$("vSugar").value=$("vWeight").value=$("vNotes").value="";
+  $("vitWho").textContent="Patient: "+(r.name||"")+(r.sel._pending?" (not sent yet)":"");
+  show("vVitals");
+}
+function nqHistory(i){
+  var r=(window._nqRows||[])[i]; if(!r) return;
+  if(r.sel._pending){ toast("This patient has not been sent to the PC yet."); return; }
+  openRecord(r.sel.id);
+}
+
+/* ---- patients (offline lookup over the copy) ---- */
+function patientAge(p){ if(p.age!=null&&p.age!=="") return p.age; if(p.date_of_birth){ var y=parseInt(String(p.date_of_birth).slice(0,4),10); if(y) return (new Date().getFullYear()-y); } return ""; }
+function searchPatients(){
+  var q=($("pq").value||"").trim().toLowerCase(), box=$("pres");
+  var rows=tbl("patients");
+  var out = !q ? rows.slice(0,40) : rows.filter(function(p){
+    return (p.full_name||"").toLowerCase().indexOf(q)>=0 || (p.patient_code||"").toLowerCase().indexOf(q)>=0 || (p.phone||"").toLowerCase().indexOf(q)>=0;
+  }).slice(0,40);
+  // include patients registered on any phone but not yet sent to the PC
+  poolPatients().forEach(function(x){
+    var d=x.data||{}; if(!q || (d.full_name||"").toLowerCase().indexOf(q)>=0) out.unshift({full_name:d.full_name,phone:d.phone,sex:d.sex,age:d.age,patient_code:"not sent yet",_pending:true,_ref:x._idem,allergies:d.allergy});
+  });
+  if(!out.length){ box.innerHTML='<div class="r"><span class="muted">No patient found in the saved copy.</span></div>'; return; }
+  window._searchRows = out;
+  box.innerHTML = out.map(function(p,i){
+    var code = p._pending ? '<span class="pill">not sent yet</span>' : esc(p.patient_code||"");
+    var al = p.allergies ? ' · <span class="warn">⚠ allergy</span>' : "";
+    return '<div class="r" onclick="onPatient('+i+')"><b>'+esc(p.full_name||"")+'</b> '+code+
+           '<div class="m">'+esc(p.sex||"")+' · age '+esc(patientAge(p))+' · '+esc(p.phone||"no phone")+al+'</div></div>';
+  }).join("");
+}
+function onPatient(i){
+  var p=(window._searchRows||[])[i]; if(!p) return;
+  if(pick==="vitals"){ selPatient=p; $("vTemp").value=$("vBp").value=$("vPulse").value=$("vSpo2").value=$("vSugar").value=$("vWeight").value=$("vNotes").value=""; $("vitWho").textContent="Patient: "+(p.full_name||"")+(p._pending?" (not sent yet)":""); show("vVitals"); return; }
+  if(pick==="consult"){ selPatient=p; $("cDiag").value=""; $("cRx").value=""; $("conWho").textContent="Patient: "+(p.full_name||"")+(p._pending?" (not sent yet)":""); show("vConsult"); return; }
+  if(p._pending){ toast("This patient has not been sent to the PC yet."); return; }
+  openRecord(p.id);
+}
+function patientRef(p){ return p._pending ? {patient_ref:p._ref} : {patient_id:p.id}; }
+function saveVital(){
+  if(!selPatient){ show("vPatients"); return; }
+  var q=loadQ();
+  var data=Object.assign(patientRef(selPatient), {
+    temperature:$("vTemp").value.trim(), blood_pressure:$("vBp").value.trim(),
+    pulse:$("vPulse").value.trim(), spo2:$("vSpo2").value.trim(),
+    blood_sugar:$("vSugar").value.trim(), weight:$("vWeight").value.trim(),
+    notes:$("vNotes").value.trim() });
+  q.push({ id:uid(), kind:"vital", _idem:uid(), ts:Date.now(), status:"waiting", data:data });
+  saveQ(q); toast("Vitals saved on this phone.");
+  // clear this patient from the nurse queue (they have been seen)
+  try{ if(window._nqDoneKey){ markVitalsDone(window._nqDoneKey); window._nqDoneKey=null; } }catch(e){}
+  if(sess && sess.role==="nurse"){ show("vNurseQueue"); renderNurseQueue(); } else { show("vHome"); }
+}
+function saveConsult(){
+  if(!selPatient){ show("vPatients"); return; }
+  var diag=$("cDiag").value.trim(), rx=$("cRx").value.trim();
+  if(!diag && !rx){ toast("Enter a diagnosis or prescription"); return; }
+  var q=loadQ();
+  var data=Object.assign(patientRef(selPatient), { diagnosis:diag, prescription:rx });
+  q.push({ id:uid(), kind:"consult", _idem:uid(), ts:Date.now(), status:"waiting", data:data });
+  saveQ(q); toast("Consultation saved on this phone."); show("vHome");
+}
+function openRecord(id){
+  if(id==="pending"){ toast("This patient has not been sent to the PC yet."); return; }
+  var p=tbl("patients").filter(function(x){return x.id===id;})[0];
+  if(!p){ toast("Not found"); return; }
+  $("recName").textContent = p.full_name||"Patient";
+  var visits=tbl("visits").filter(function(v){return v.patient_id===p.id;}).sort(function(a,b){return (b.visit_date||"").localeCompare(a.visit_date||"");});
+  var rows = [
+    ["Code", p.patient_code], ["Phone", p.phone], ["Sex", p.sex], ["Age", patientAge(p)],
+    ["Blood/Genotype", (p.blood_group||"")+(p.genotype?("/"+p.genotype):"")],
+    ["Address", p.address]
+  ].filter(function(r){return r[1];});
+  var html = '<table style="width:100%;font-size:14px">'+rows.map(function(r){return '<tr><td class="muted" style="padding:4px 0">'+esc(r[0])+'</td><td style="text-align:right;padding:4px 0">'+esc(r[1])+'</td></tr>';}).join("")+'</table>';
+  if(p.allergies) html = '<div class="banner" style="background:#7F1D1D;color:#FECACA;border:0">⚠ Allergy: '+esc(p.allergies)+'</div>'+html;
+  var allVitals=tbl("vitals"), allRx=tbl("prescriptions");
+  html += '<h2 style="font-size:15px;margin-top:14px">History ('+visits.length+' visit'+(visits.length===1?"":"s")+')</h2>';
+  if(!visits.length){ html += '<p class="muted">No visits in the copy yet.</p>'; }
+  else html += visits.map(function(v){
+    var vt=allVitals.filter(function(x){return x.visit_id===v.id;});
+    var rx=allRx.filter(function(x){return x.visit_id===v.id;});
+    var h='<div class="list-item"><b>'+esc((v.visit_date||"").slice(0,16).replace("T"," "))+'</b> · '+esc(v.status||"")+(v.complaint?(' · '+esc(v.complaint)):"");
+    vt.forEach(function(x){
+      var bits=[]; if(x.temperature)bits.push("Temp "+esc(x.temperature)); if(x.blood_pressure)bits.push("BP "+esc(x.blood_pressure));
+      if(x.pulse)bits.push("Pulse "+esc(x.pulse)); if(x.spo2)bits.push("SpO2 "+esc(x.spo2)); if(x.blood_sugar)bits.push("Sugar "+esc(x.blood_sugar));
+      if(x.weight)bits.push("Wt "+esc(x.weight)); if(x.notes)bits.push(esc(x.notes));
+      if(bits.length) h+='<div class="m">🩺 '+bits.join(" · ")+'</div>';
+    });
+    rx.forEach(function(x){
+      if(x.diagnosis) h+='<div class="m">🩻 Dx: '+esc(x.diagnosis)+'</div>';
+      if(x.prescription) h+='<div class="m">💊 Rx: '+esc(x.prescription)+'</div>';
+    });
+    return h+'</div>';
+  }).join("");
+  $("recBody").innerHTML = html;
+  show("vRecord");
+}
+
+/* ---- Menu / Products (stock) from the copy ---- */
+function renderProducts(){
+  try{ if($("prodNew")) $("prodNew").style.display=(sess&&sess.role==="admin")?"":"none"; }catch(e){}
+  try{ if($("prodIO")) $("prodIO").style.display=(sess&&sess.role==="admin")?"":"none"; }catch(e){}
+  var q=($("prodq").value||"").trim().toLowerCase();
+  var rows=tbl("stock").filter(function(s){return s.active!==false;});
+  if(q) rows=rows.filter(function(s){return String(s.name||"").toLowerCase().indexOf(q)>=0 || String(s.category||"").toLowerCase().indexOf(q)>=0;});
+  rows.sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""));});
+  var box=$("prodres");
+  if(!rows.length){ box.innerHTML='<p class="muted">No products in the copy.</p>'; return; }
+  var admin=(sess&&sess.role==="admin");
+  box.innerHTML=rows.map(function(s){
+    var bq=+s.bottle_qty||0,pq=+s.piece_qty||0,rl=+s.reorder_level||0;
+    var low = (bq===0&&pq===0) ? '<span class="atag out">OUT</span>' : (bq<=rl ? '<span class="atag">LOW</span>' : '');
+    return '<div class="r"><b>'+esc(s.name||"")+'</b> '+low+
+      '<div class="m">'+esc(s.category||"")+' · '+bq+' btls · '+pq+' pcs · '+money(+s.unit_price||0)+'/btl'+((+s.piece_price)?(' · '+money(+s.piece_price)+'/pc'):"")+'</div>'+
+      (admin?('<div style="margin-top:6px"><button class="ghost" style="padding:4px 10px;font-size:12px" onclick="editStock('+s.id+')">Edit</button></div>'):"")+'</div>';
+  }).join("");
+}
+function editStock(id){
+  var s=(id?tbl("stock").filter(function(x){return x.id===id;})[0]:null)||{};
+  window._seId = s.id || 0;
+  $("seTitle").textContent = s.id?("Edit: "+(s.name||"")):"New product";
+  $("seName").value=s.name||""; $("seCat").value=s.category||"";
+  $("seBottle").value=(s.bottle_qty!=null?s.bottle_qty:0); $("sePiece").value=(s.piece_qty!=null?s.piece_qty:0);
+  $("sePpb").value=(s.pcs_per_bottle!=null?s.pcs_per_bottle:0);
+  $("seUnit").value=(s.unit_price!=null?s.unit_price:0); $("sePiecePrice").value=(s.piece_price!=null?s.piece_price:0);
+  $("seCost").value=(s.cost_price!=null?s.cost_price:0); $("seReorder").value=(s.reorder_level!=null?s.reorder_level:5);
+  $("seActive").checked = (s.id? s.active!==false : true);
+  show("vStockEdit");
+}
+function stockSave(){
+  var name=($("seName").value||"").trim(); if(!name){ toast("Enter a product name"); return; }
+  var m=mirror(); m.tables=m.tables||{}; if(!Array.isArray(m.tables.stock)) m.tables.stock=[];
+  var row;
+  if(window._seId){ row=m.tables.stock.filter(function(x){return x.id===window._seId;})[0]; }
+  if(!row){ row={ id: window._seId || (_maxId(m.tables.stock)+1) }; m.tables.stock.push(row); }
+  row.name=name; row.category=($("seCat").value||"").trim();
+  row.bottle_qty=parseInt($("seBottle").value||"0",10)||0; row.piece_qty=parseInt($("sePiece").value||"0",10)||0;
+  row.pcs_per_bottle=parseInt($("sePpb").value||"0",10)||0;
+  row.unit_price=parseFloat($("seUnit").value||"0")||0; row.piece_price=parseFloat($("sePiecePrice").value||"0")||0;
+  row.cost_price=parseFloat($("seCost").value||"0")||0; row.reorder_level=parseInt($("seReorder").value||"0",10)||0;
+  row.active=$("seActive").checked; _stamp(row);
+  setMirror(m);
+  // queue the change for the PC / hub
+  var q=loadQ();
+  q.push({ id:uid(), kind:"stock", _idem:uid(), ts:Date.now(), status:"waiting", data:{
+    id:(window._seId||null), name:row.name, category:row.category, bottle_qty:row.bottle_qty, piece_qty:row.piece_qty,
+    pcs_per_bottle:row.pcs_per_bottle, unit_price:row.unit_price, piece_price:row.piece_price, cost_price:row.cost_price,
+    reorder_level:row.reorder_level, active:row.active } });
+  saveQ(q);
+  try{ if(typeof autoSync==="function") autoSync(); }catch(e){}
+  toast("Product saved on this phone.");
+  show("vProducts"); renderProducts();
+}
+
+/* ---- Products: Export / Template / Import (same columns as the PC) ---- */
+var STOCK_HEADERS=["Name","Category","Price","Cost","Bottle Qty","Pcs/Bottle","Piece Qty","Piece Price","Reorder Level"];
+function _stockRows(){
+  return tbl("stock").filter(function(s){return s.active!==false;})
+    .sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""));})
+    .map(function(s){ return [ s.name||"", s.category||"", (+s.unit_price||0), (+s.cost_price||0),
+      (+s.bottle_qty||0), (+s.pcs_per_bottle||0), (+s.piece_qty||0), (+s.piece_price||0), (+s.reorder_level||0) ]; });
+}
+function _today(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function _b64FromU8(u8){ var s="",CH=0x8000; for(var i=0;i<u8.length;i+=CH){ s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH)); } return btoa(s); }
+function _saveBin(name,u8,mime){
+  if(window.AJOSE && typeof AJOSE.saveFileB64==="function"){ var p=AJOSE.saveFileB64(name,_b64FromU8(u8),mime,true); toast("Saved to "+(p||"Downloads/AJOSE")+". Choose where to send it."); return; }
+  var blob=new Blob([u8],{type:mime}); var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},800); toast("Downloaded "+name);
+}
+function _saveText(name,text,mime){
+  if(window.AJOSE && typeof AJOSE.shareBackup==="function"){ AJOSE.shareBackup(name,text); toast("Saved. Choose where to send it."); return; }
+  if(window.AJOSE && typeof AJOSE.saveBackup==="function"){ AJOSE.saveBackup(name,text); toast("Saved to Downloads/AJOSE."); return; }
+  _saveBin(name, new TextEncoder().encode(text), mime||"text/plain");
+}
+function _xlsxBytes(rows, sheetName, fname){
+  var aoa=[STOCK_HEADERS].concat(rows);
+  var ws=XLSX.utils.aoa_to_sheet(aoa);
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheetName||"Stock");
+  var out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  return new Uint8Array(out);
+}
+function _csvText(rows){
+  function cell(v){ v=(v==null?"":String(v)); return /[",\n]/.test(v)?('"'+v.replace(/"/g,'""')+'"'):v; }
+  return [STOCK_HEADERS].concat(rows).map(function(r){return r.map(cell).join(",");}).join("\r\n");
+}
+function stockExport(fmt){
+  var rows=_stockRows();
+  if(!rows.length){ toast("No products to export yet"); return; }
+  var base="stock_"+_today();
+  if(fmt==="xlsx"){ try{ _saveBin(base+".xlsx", _xlsxBytes(rows,"Stock"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }catch(e){ toast("Excel export failed"); } return; }
+  if(fmt==="csv"){ _saveText(base+".csv", _csvText(rows), "text/csv"); return; }
+  if(fmt==="word"){
+    var th=STOCK_HEADERS.map(function(h){return "<th style='border:1px solid #888;padding:4px'>"+esc(h)+"</th>";}).join("");
+    var tr=rows.map(function(r){return "<tr>"+r.map(function(c){return "<td style='border:1px solid #888;padding:4px'>"+esc(String(c))+"</td>";}).join("")+"</tr>";}).join("");
+    var html="<html><head><meta charset='utf-8'></head><body><h3>AJOSE stock list "+_today()+"</h3><table style='border-collapse:collapse'><tr>"+th+"</tr>"+tr+"</table></body></html>";
+    _saveText(base+".doc", html, "application/msword"); return;
+  }
+  if(fmt==="pdf"){
+    var th2=STOCK_HEADERS.map(function(h){return "<th>"+esc(h)+"</th>";}).join("");
+    var tr2=rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(String(c))+"</td>";}).join("")+"</tr>";}).join("");
+    printDoc("Stock list "+_today(), "<table border=1 style='border-collapse:collapse;width:100%;font-size:12px'><tr>"+th2+"</tr>"+tr2+"</table>"); return;
+  }
+}
+function stockTemplate(){
+  var ex=[ ["Paracetamol 500mg","Drugs",3500,3000,5,10,4,50,3],
+           ["Vitamin C 1000mg","Herbal",2500,2000,8,20,0,150,2],
+           ["Cough Syrup 100ml","Drugs",1200,1000,3,0,0,0,1] ];
+  try{ _saveBin("stock_template.xlsx", _xlsxBytes(ex,"Template"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
+  catch(e){ _saveText("stock_template.csv", _csvText(ex), "text/csv"); }
+}
+function _applyImportRow(m, r, byName){
+  function num(v){ if(v==null||String(v).trim()==="")return 0; var n=parseFloat(String(v).replace(/[, ]/g,"")); return isNaN(n)?0:n; }
+  var name=String(r[0]==null?"":r[0]).trim(); if(!name) return null;
+  var row=byName[name.toLowerCase()];
+  var isNew=false;
+  if(!row){ row={ id:_maxId(m.tables.stock)+1 }; m.tables.stock.push(row); byName[name.toLowerCase()]=row; isNew=true; }
+  row.name=name; row.category=String(r[1]==null?"":r[1]).trim();
+  row.unit_price=num(r[2]); row.cost_price=num(r[3]);
+  row.bottle_qty=num(r[4])|0; row.pcs_per_bottle=num(r[5])|0; row.piece_qty=num(r[6])|0;
+  row.piece_price=num(r[7]); row.reorder_level=num(r[8])|0; row.active=true; _stamp(row);
+  return { row:row, isNew:isNew };
+}
+function _ingestRows(rows, mode){
+  // drop a header row if present
+  if(rows.length && String((rows[0]||[])[0]||"").trim().toLowerCase()==="name") rows=rows.slice(1);
+  rows=rows.filter(function(r){ return r && String(r[0]==null?"":r[0]).trim(); });
+  if(!rows.length){ toast("No rows found in the file"); return; }
+  var m=mirror(); m.tables=m.tables||{}; if(!Array.isArray(m.tables.stock)) m.tables.stock=[];
+  if(mode==="replace"){ m.tables.stock.forEach(function(s){ s.active=false; }); }
+  var byName={}; m.tables.stock.forEach(function(s){ if(s.name) byName[String(s.name).toLowerCase()]=s; });
+  var added=0, updated=0, q=loadQ();
+  rows.forEach(function(r){
+    var res=_applyImportRow(m, r, byName); if(!res) return;
+    if(res.isNew) added++; else updated++;
+    var s=res.row;
+    q.push({ id:uid(), kind:"stock", _idem:uid(), ts:Date.now(), status:"waiting", data:{
+      id:(s.id||null), name:s.name, category:s.category, bottle_qty:s.bottle_qty, piece_qty:s.piece_qty,
+      pcs_per_bottle:s.pcs_per_bottle, unit_price:s.unit_price, piece_price:s.piece_price, cost_price:s.cost_price,
+      reorder_level:s.reorder_level, active:true } });
+  });
+  setMirror(m); saveQ(q);
+  try{ if(typeof autoSync==="function") autoSync(); }catch(e){}
+  toast("Import done. Added "+added+", updated "+updated+".");
+  renderProducts();
+}
+function stockImport(mode){
+  var f=$("prodImpFile").files && $("prodImpFile").files[0];
+  if(!f){ toast("Choose a file first"); return; }
+  var lower=(f.name||"").toLowerCase();
+  var rdr=new FileReader();
+  rdr.onerror=function(){ toast("Could not read the file"); };
+  if(lower.endsWith(".csv")){
+    rdr.onload=function(e){
+      try{
+        var wb=XLSX.read(e.target.result,{type:"string"});
+        var ws=wb.Sheets[wb.SheetNames[0]];
+        var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false});
+        _ingestRows(rows, mode);
+      }catch(err){ toast("Could not read CSV"); }
+    };
+    rdr.readAsText(f);
+  } else {
+    rdr.onload=function(e){
+      try{
+        var data=new Uint8Array(e.target.result);
+        var wb=XLSX.read(data,{type:"array"});
+        var ws=wb.Sheets[wb.SheetNames[0]];
+        var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false});
+        _ingestRows(rows, mode);
+      }catch(err){ toast("Could not read Excel file"); }
+    };
+    rdr.readAsArrayBuffer(f);
+  }
+}
+
+/* ---- Services from the copy ---- */
+function renderServices(){
+  var q=($("svcq").value||"").trim().toLowerCase();
+  var rows=tbl("services").filter(function(s){return s.active!==false;});
+  if(q) rows=rows.filter(function(s){return String(s.name||"").toLowerCase().indexOf(q)>=0 || String(s.category||"").toLowerCase().indexOf(q)>=0;});
+  rows.sort(function(a,b){return String(a.name||"").localeCompare(String(b.name||""));});
+  var box=$("svcres");
+  if(!rows.length){ box.innerHTML='<p class="muted">No services in the copy.</p>'; return; }
+  box.innerHTML=rows.map(function(s){
+    return '<div class="r"><b>'+esc(s.name||"")+'</b> <span class="pill" style="background:#E7F3EC;color:#15804A">'+money(+s.price||0)+'</span>'+
+      (s.category?('<div class="m">'+esc(s.category)+'</div>'):"")+'</div>';
+  }).join("");
+}
+
+/* ---- Earnings / Weekly / Monthly / Reports (same split as the PC) ---- */
+function _dstr(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function revenueFor(startStr, endStr){
+  var sales=tbl("sales"), items=tbl("sale_items");
+  endStr = endStr || _todayStr();
+  var inRange={}, receipts=0;
+  sales.forEach(function(s){ var d=String(s.created_at||"").slice(0,10); if(d>=startStr && d<=endStr){ inRange[s.id]=1; receipts++; } });
+  var services=0, stock=0;
+  items.forEach(function(it){ if(inRange[it.sale_id]){ var sub=+it.subtotal||0; var t=String(it.item_type||"").toUpperCase();
+    if(t==="SERVICE") services+=sub; else if(t==="STOCK") stock+=sub; else stock+=sub; } });
+  return {services:services, stock:stock, total:services+stock, receipts:receipts};
+}
+function _perBlock(label, r){
+  return '<div class="per"><div class="pt"><b>'+esc(label)+'</b><span class="v">'+money(r.total)+'</span></div>'+
+    '<div class="ps">Services '+money(r.services)+' · Pharmacy '+money(r.stock)+' · '+r.receipts+' receipt'+(r.receipts===1?"":"s")+'</div></div>';
+}
+function renderEarnings(){
+  var now=new Date();
+  var wd=(now.getDay()+6)%7; var ws=new Date(now); ws.setDate(now.getDate()-wd);
+  var ms=new Date(now.getFullYear(), now.getMonth(), 1);
+  var ys=new Date(now.getFullYear(), 0, 1);
+  $("earnBody").innerHTML =
+    _perBlock("Today", revenueFor(_todayStr())) +
+    _perBlock("This week", revenueFor(_dstr(ws))) +
+    _perBlock("This month", revenueFor(_dstr(ms))) +
+    _perBlock("This year", revenueFor(_dstr(ys)));
+}
+function renderWeekly(){
+  var rows="", now=new Date();
+  for(var i=13;i>=0;i--){ var d=new Date(now); d.setDate(now.getDate()-i); var ds=_dstr(d); var r=revenueFor(ds,ds);
+    rows+='<tr><td>'+ds+'</td><td class="n">'+money(r.services)+'</td><td class="n">'+money(r.stock)+'</td><td class="n">'+money(r.total)+'</td><td class="n">'+r.receipts+'</td></tr>'; }
+  var wd=(now.getDay()+6)%7; var ws=new Date(now); ws.setDate(now.getDate()-wd);
+  $("weekBody").innerHTML = _perBlock("This week so far", revenueFor(_dstr(ws))) +
+    '<table class="etable"><tr><th>Day</th><th class="n">Services</th><th class="n">Pharmacy</th><th class="n">Total</th><th class="n">Rcpts</th></tr>'+rows+'</table>';
+}
+function renderMonthly(){
+  var now=new Date(), y=now.getFullYear(), rows="";
+  var names=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  for(var m=0;m<=now.getMonth();m++){
+    var start=_dstr(new Date(y,m,1));
+    var endD=new Date(y,m+1,0); if(endD>now) endD=now; var end=_dstr(endD);
+    var r=revenueFor(start,end);
+    rows+='<tr><td>'+names[m]+' '+y+'</td><td class="n">'+money(r.services)+'</td><td class="n">'+money(r.stock)+'</td><td class="n">'+money(r.total)+'</td><td class="n">'+r.receipts+'</td></tr>';
+  }
+  $("monthBody").innerHTML = '<table class="etable"><tr><th>Month</th><th class="n">Services</th><th class="n">Pharmacy</th><th class="n">Total</th><th class="n">Rcpts</th></tr>'+rows+'</table>';
+}
+function renderReports(){
+  var items=tbl("sale_items");
+  var byName={};
+  items.forEach(function(it){ if(String(it.item_type||"").toUpperCase()!=="STOCK") return; var n=it.name||"Item"; if(!byName[n]) byName[n]={qty:0,rev:0}; byName[n].qty+=(+it.qty||0); byName[n].rev+=(+it.subtotal||0); });
+  var top=Object.keys(byName).map(function(n){return {name:n,qty:byName[n].qty,rev:byName[n].rev};}).sort(function(a,b){return b.rev-a.rev;}).slice(0,15);
+  var all=revenueFor("0000-00-00");
+  var html = _perBlock("All time", all);
+  if(!top.length){ html += '<p class="muted">No pharmacy sales in the copy yet.</p>'; }
+  else html += '<h2 style="font-size:15px;margin-top:8px">Top products</h2><table class="etable"><tr><th>Product</th><th class="n">Qty</th><th class="n">Revenue</th></tr>'+
+    top.map(function(t){return '<tr><td>'+esc(t.name)+'</td><td class="n">'+t.qty+'</td><td class="n">'+money(t.rev)+'</td></tr>';}).join("")+'</table>';
+  $("repBody").innerHTML = html;
+}
+
+/* ---- Hub: this phone serves the whole clinic to the other phones ---- */
+var hubTimer=null;
+function hubOn(){ try{ return localStorage.getItem("ajHubOn")==="1"; }catch(e){ return false; } }
+function hubPush(){
+  if(!(window.AJOSE && AJOSE.setHubData)) return;
+  try{ AJOSE.setHubData(JSON.stringify(mirror())); }catch(e){}
+  try{ var items=pendingItems().map(function(x){return {kind:x.kind,_idem:x._idem,data:x.data};}); AJOSE.addToPool(JSON.stringify(items)); }catch(e){}
+}
+function startHubLoop(){ stopHubLoop(); hubTimer=setInterval(hubPush, 5000); }
+function stopHubLoop(){ if(hubTimer){ clearInterval(hubTimer); hubTimer=null; } }
+function renderHub(){
+  var box=$("hubBody");
+  if(!(window.AJOSE && typeof AJOSE.startHub==="function")){ box.innerHTML='<p class="muted">The hub works only inside the phone app.</p><button class="ghost" onclick="show(\'vHome\')">Back</button>'; return; }
+  var on=hubOn(), info={};
+  try{ info=JSON.parse(AJOSE.hubInfo()||"{}"); }catch(e){}
+  var addr = (info && info.ip) ? ("http://"+info.ip+":"+(info.port||8080)) : "";
+  box.innerHTML =
+    '<p class="muted">Make this phone the clinic hub. The other phones set their Clinic PC address to this phone, and they share through it with no PC. Keep this phone on and on the same Wi-Fi or hotspot.</p>'+
+    '<div class="per"><div class="pt"><b>Hub</b><span class="v">'+(on?"ON":"OFF")+'</span></div>'+
+      ((on&&addr)?('<div class="ps">On the other phones, set Clinic PC address to:<br><b>'+esc(addr)+'</b></div>'):'<div class="ps">Turn it on to get the address for the other phones.</div>')+'</div>'+
+    '<button onclick="toggleHub()">'+(on?"Turn the hub OFF":"Turn this phone into the hub")+'</button>'+
+    '<button class="ghost" onclick="show(\'vHome\')">Back</button>';
+}
+function toggleHub(){
+  if(!(window.AJOSE && typeof AJOSE.startHub==="function")) return;
+  if(hubOn()){ try{ AJOSE.stopHub(); }catch(e){} try{ localStorage.setItem("ajHubOn","0"); }catch(e){} stopHubLoop(); toast("Hub turned off."); }
+  else {
+    var ok=false; try{ ok=AJOSE.startHub(8080); }catch(e){}
+    if(!ok){ toast("Could not start the hub. Try again."); return; }
+    try{ localStorage.setItem("ajHubOn","1"); }catch(e){}
+    hubPush(); startHubLoop(); toast("This phone is now the hub.");
+  }
+  renderHub();
+}
+
+/* ---- Users (view + add/edit, saved on the phone and sent to the PC) ---- */
+function renderUsers(){
+  try{ if($("userNew")) $("userNew").style.display=(sess&&sess.role==="admin")?"":"none"; }catch(e){}
+  var rows=tbl("staff"); var box=$("usersRes");
+  var admin=(sess&&sess.role==="admin");
+  if(!rows.length){ box.innerHTML='<p class="muted">No users yet. Restore a backup to load existing staff, or tap New user to add one.</p>'; return; }
+  rows.sort(function(a,b){return String(a.full_name||a.username||"").localeCompare(String(b.full_name||b.username||""));});
+  box.innerHTML=rows.map(function(u){
+    return '<div class="r"><b>'+esc(u.full_name||u.username||"")+'</b> <span class="pill" style="background:#E7F3EC;color:#15804A">'+esc(u.role||"")+'</span><div class="m">@'+esc(u.username||"")+(u.active===false?" · inactive":"")+'</div>'+
+      (admin?('<div style="margin-top:6px"><button class="ghost" style="padding:4px 10px;font-size:12px" onclick="editUser('+u.id+')">Edit</button></div>'):"")+'</div>';
+  }).join("");
+}
+function editUser(id){
+  var u=(id?tbl("staff").filter(function(x){return x.id===id;})[0]:null)||{};
+  window._ueId=u.id||0;
+  $("ueTitle").textContent=u.id?("Edit: "+(u.full_name||u.username||"")):"New user";
+  $("ueFull").value=u.full_name||""; $("ueUser").value=u.username||""; $("ueRole").value=u.role||"nurse";
+  $("uePass").value=""; $("uePwLabel").textContent=u.id?"New password (leave blank to keep the current one)":"Password";
+  $("ueActive").checked=(u.id? u.active!==false : true);
+  show("vUserEdit");
+}
+// Make a werkzeug-compatible scrypt hash so the phone and the PC both accept it.
+async function hashPassword(pw){
+  var chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", salt="";
+  var rnd=new Uint8Array(16); crypto.getRandomValues(rnd);
+  for(var i=0;i<16;i++) salt+=chars[rnd[i]%chars.length];
+  var enc=new TextEncoder();
+  var dk=await window.scrypt.scrypt(enc.encode(pw), enc.encode(salt), 32768,8,1,64);
+  return "scrypt:32768:8:1$"+salt+"$"+_hex(dk);
+}
+async function userSave(){
+  var full=($("ueFull").value||"").trim(), un=($("ueUser").value||"").trim().toLowerCase(), role=$("ueRole").value, pw=$("uePass").value;
+  if(!full||!un){ toast("Enter the name and username"); return; }
+  var m=mirror(); m.tables=m.tables||{}; if(!Array.isArray(m.tables.staff)) m.tables.staff=[];
+  // block a duplicate username (different person)
+  var dup=m.tables.staff.filter(function(x){ return (x.username||"").toLowerCase()===un && x.id!==window._ueId; })[0];
+  if(dup){ toast("That username is already used"); return; }
+  var row;
+  if(window._ueId){ row=m.tables.staff.filter(function(x){return x.id===window._ueId;})[0]; }
+  if(!row){ row={ id: window._ueId || (_maxId(m.tables.staff)+1), created_at:new Date().toISOString() }; m.tables.staff.push(row); }
+  if(!window._ueId && !pw){ toast("Set a password for the new user"); return; }
+  row.full_name=full; row.username=un; row.role=role; row.active=$("ueActive").checked; _stamp(row);
+  if(pw){
+    toast("Saving…");
+    try{ row.password=await hashPassword(pw); }catch(e){ toast("Could not secure the password"); return; }
+  }
+  setMirror(m);
+  var q=loadQ();
+  q.push({ id:uid(), kind:"user", _idem:uid(), ts:Date.now(), status:"waiting", data:{
+    id:(window._ueId||null), username:un, full_name:full, role:role, active:row.active, password:(pw?row.password:null) } });
+  saveQ(q);
+  try{ if(typeof autoSync==="function") autoSync(); }catch(e){}
+  toast("User saved on this phone.");
+  show("vUsers"); renderUsers();
+}
+
+/* ---- Staff chat (shared through the hub only, never to the PC) ---- */
+var _chatTimer=null;
+function chatStore(){ try{ return JSON.parse(localStorage.getItem("ajChat")||"[]"); }catch(e){ return []; } }
+function chatSave(a){ try{ localStorage.setItem("ajChat", JSON.stringify(a.slice(-300))); }catch(e){} }
+async function fetchHubChat(){
+  try{
+    if(hubOn() && window.AJOSE && typeof AJOSE.getChat==="function"){ return (JSON.parse(AJOSE.getChat()||'{"items":[]}').items)||[]; }
+    var r=await fetch(serverBase()+"/portal/chat",{cache:"no-store"}); if(r.ok){ return (await r.json()).items||[]; }
+  }catch(e){}
+  return [];
+}
+function mirrorChat(){ try{ var t=mirror().tables||{}; return Array.isArray(t.messages)?t.messages:[]; }catch(e){ return []; } }
+function mergeChat(remote){
+  var seen={}, all=[];
+  chatStore().concat(mirrorChat()).concat(remote||[]).forEach(function(m){ if(m && m.id && !seen[m.id]){ seen[m.id]=1; all.push(m); } });
+  all.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+  chatSave(all);
+  // keep the local copy in the mirror so it syncs to every device over Google
+  try{ var mm=mirror(); mm.tables=mm.tables||{}; mm.tables.messages=all.slice(-300); setMirror(mm); }catch(e){}
+  return all;
+}
+function renderChat(list){
+  var box=$("chatBox");
+  if(!list.length){ box.innerHTML='<p class="muted">No messages yet. Say hello to the team.</p>'; return; }
+  box.innerHTML=list.map(function(m){
+    var mine=(sess && m.from===sess.u);
+    return '<div style="margin:6px 0;'+(mine?'text-align:right':'')+'"><span style="display:inline-block;background:'+(mine?'#D7EEDD':'#EFF4F0')+';color:#17271D;border-radius:12px;padding:6px 10px;max-width:82%;text-align:left">'+
+      '<b style="font-size:11px;color:#15804A">'+esc(m.from||"")+'</b><br>'+esc(m.text||"")+'<div style="font-size:10px;color:#789">'+hhmmB(m.ts)+'</div></span></div>';
+  }).join("");
+  box.scrollTop=box.scrollHeight;
+}
+async function openChat(){
+  renderChat(mergeChat(await fetchHubChat()));
+  if(_chatTimer) clearInterval(_chatTimer);
+  _chatTimer=setInterval(async function(){
+    if(!$("vChat") || $("vChat").classList.contains("hide")){ clearInterval(_chatTimer); _chatTimer=null; return; }
+    renderChat(mergeChat(await fetchHubChat()));
+  }, 4000);
+}
+function openWhatsApp(){
+  var link=""; try{ link=(localStorage.getItem("ajWaLink")||"").trim(); }catch(e){}
+  var msg=($("chatMsg").value||"").trim();
+  var url="";
+  if(link && link.indexOf("chat.whatsapp.com")>=0){ url = /^https?:\/\//.test(link) ? link : ("https://"+link); }
+  else if(link){ var num=link.replace(/[^0-9]/g,""); if(num){ url="https://wa.me/"+num+(msg?("?text="+encodeURIComponent(msg)):""); } }
+  if(!url){ toast("Set the staff WhatsApp group link or number in Settings first."); if((sess&&sess.role)==="admin") setTimeout(function(){ $("sv").value=serverBase(); try{$("waLink").value=localStorage.getItem("ajWaLink")||"";}catch(e){} show("vSettings"); },700); return; }
+  if(window.AJOSE && typeof AJOSE.openExternal==="function"){ AJOSE.openExternal(url); }
+  else { try{ window.open(url,"_blank"); }catch(e){} }
+}
+async function sendChat(){
+  var t=($("chatMsg").value||"").trim(); if(!t) return;
+  var msg={id:uid(), from:(sess&&sess.u)||"", role:(sess&&sess.role)||"", text:t, ts:Date.now(), updated_at:Date.now()};
+  var mine=chatStore(); mine.push(msg); chatSave(mine); $("chatMsg").value="";
+  // put it in the mirror so Google cloud carries it to every device
+  try{ var mm=mirror(); mm.tables=mm.tables||{}; if(!Array.isArray(mm.tables.messages)) mm.tables.messages=[]; mm.tables.messages.push(msg); setMirror(mm); }catch(e){}
+  try{
+    if(hubOn() && window.AJOSE && typeof AJOSE.addChatLocal==="function"){ AJOSE.addChatLocal(JSON.stringify(msg)); }
+    else { fetch(serverBase()+"/portal/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(msg)}).catch(function(){}); }
+  }catch(e){}
+  try{ cloudSync(); }catch(e){}
+  renderChat(mergeChat(await fetchHubChat()));
+}
+
+/* ---- register ---- */
+function saveReg(){
+  var name=$("rName").value.trim();
+  if(!name){ toast("Enter the patient name"); return; }
+  var q=loadQ();
+  q.push({ id:uid(), kind:"patient", _idem:uid(), ts:Date.now(), status:"waiting",
+    data:{ full_name:name, phone:$("rPhone").value.trim(), age:$("rAge").value.trim(), sex:$("rSex").value,
+           address:$("rAddr").value.trim(), blood_group:$("rBlood").value.trim(),
+           allergy:$("rAllergy").value.trim(), complaint:$("rComplaint").value.trim() } });
+  saveQ(q);
+  ["rName","rPhone","rAge","rAddr","rBlood","rAllergy","rComplaint"].forEach(function(i){ $(i).value=""; });
+  toast("Saved on this phone.");
+  if(sess && sess.role==="nurse"){ show("vNurseQueue"); renderNurseQueue(); } else { show("vHome"); }
+}
+
+/* ---- pharmacy sale (real stock from the copy) ---- */
+function newSale(){ sale=[]; $("stockq").value=""; $("stockres").innerHTML=""; renderSale(); show("vSale"); }
+function searchStock(){
+  var q=($("stockq").value||"").trim().toLowerCase(), box=$("stockres");
+  if(!q){ box.innerHTML=""; return; }
+  var rows=tbl("stock").filter(function(s){ return (s.active!==false) && (s.name||"").toLowerCase().indexOf(q)>=0; }).slice(0,20);
+  if(!rows.length){ box.innerHTML='<div class="r"><span class="muted">Not in the copy. Use Add item by hand.</span></div>'; return; }
+  box.innerHTML = rows.map(function(s){
+    return '<div class="r" onclick="addStock('+s.id+')"><b>'+esc(s.name)+'</b> '+money(s.unit_price||0)+'<div class="m">'+esc(s.category||"")+' · '+ (s.bottle_qty||0) +' in stock</div></div>';
+  }).join("");
+}
+function addStock(id){
+  var s=tbl("stock").filter(function(x){return x.id===id;})[0]; if(!s) return;
+  sale.push({ name:s.name, qty:1, price:(s.unit_price||0), stock_id:s.id });
+  $("stockq").value=""; $("stockres").innerHTML=""; renderSale();
+}
+function addFreeLine(){ sale.push({name:"",qty:1,price:0}); renderSale(); }
+function renderSale(){
+  var box=$("lines"); box.innerHTML="";
+  sale.forEach(function(l,i){
+    var d=document.createElement("div"); d.className="line";
+    d.innerHTML='<input placeholder="Item" value="'+esc(l.name)+'" oninput="setL('+i+',\'name\',this.value)">'+
+      '<input class="q" inputmode="numeric" value="'+l.qty+'" oninput="setL('+i+',\'qty\',this.value)">'+
+      '<input class="p" inputmode="numeric" value="'+l.price+'" oninput="setL('+i+',\'price\',this.value)">'+
+      '<button class="x" onclick="delL('+i+')">✕</button>';
+    box.appendChild(d);
+  });
+  $("saleTot").textContent="Total "+money(saleTotal());
+}
+function saleTotal(){ return sale.reduce(function(s,l){ return s+(parseFloat(l.qty)||0)*(parseFloat(l.price)||0); },0); }
+function setL(i,k,v){ sale[i][k]=(k==="name")?v:(parseFloat(v)||0); if(k!=="name") renderSale(); else $("saleTot").textContent="Total "+money(saleTotal()); }
+function delL(i){ sale.splice(i,1); renderSale(); }
+function _maxId(arr){ var mx=0; (arr||[]).forEach(function(r){ var n=+r.id||0; if(n>mx)mx=n; }); return mx; }
+// Record the sale into the phone's own clinic copy: add the sale and its items,
+// drop the stock, so Earnings, the Dashboard and stock all update at once.
+function applySaleToMirror(lines, payment){
+  var m=mirror(); m.tables=m.tables||{};
+  var T=m.tables; ["sales","sale_items","stock"].forEach(function(k){ if(!Array.isArray(T[k])) T[k]=[]; });
+  var total=lines.reduce(function(a,l){ return a+(+l.qty||0)*(+l.price||0); },0);
+  var staff=(T.staff||[]).filter(function(s){ return (s.username||"").toLowerCase()===((sess&&sess.u)||"").toLowerCase(); })[0];
+  var now=new Date().toISOString();
+  var sid=_maxId(T.sales)+1;
+  var pm=String(payment||"CASH").toUpperCase();
+  var saleRow={ id:sid, visit_id:null, cashier_id:(staff?staff.id:null), total:total, payment_method:pm,
+    cash_paid:pm==="CASH"?total:0, transfer_paid:pm==="TRANSFER"?total:0, card_paid:pm==="CARD"?total:0, pos_paid:pm==="POS"?total:0,
+    change_given:0, receipt_no:"P"+Date.now(), created_at:now, updated_at:Date.now(), legacy_cashier_name:(staff?null:((sess&&sess.u)||null)) };
+  T.sales.push(saleRow);
+  var iid=_maxId(T.sale_items);
+  var stockById={}; T.stock.forEach(function(s){ stockById[s.id]=s; });
+  lines.forEach(function(l){
+    var st=l.stock_id?stockById[l.stock_id]:null;
+    iid++;
+    T.sale_items.push({ id:iid, sale_id:sid, item_type:(l.stock_id?"STOCK":"SERVICE"), item_id:(l.stock_id||null), kind:"BOTTLE",
+      name:l.name, qty:(+l.qty||0), unit_price:(+l.price||0), cost_price:(st?(+st.cost_price||0):0), subtotal:(+l.qty||0)*(+l.price||0), updated_at:Date.now() });
+    if(st){ st.bottle_qty=Math.max(0,(+st.bottle_qty||0)-(+l.qty||0)); _stamp(st); }
+  });
+  setMirror(m);
+  return saleRow;
+}
+function saveSale(){
+  var lines=sale.filter(function(l){ return l.name && (parseFloat(l.price)||0)>0; });
+  if(!lines.length){ toast("Add at least one item with a price"); return; }
+  // 1) record it in the phone's own clinic copy (stock drops, accounts update)
+  applySaleToMirror(lines, $("sPay").value);
+  // 2) also queue it for the PC / hub
+  var q=loadQ();
+  q.push({ id:uid(), kind:"sale", _idem:uid(), ts:Date.now(), status:"waiting", data:{ payment:$("sPay").value, lines:lines } });
+  saveQ(q);
+  printReceipt(lines, $("sPay").value);
+  try{ if(typeof autoSync==="function") autoSync(); }catch(e){}
+  toast("Sale recorded on this phone.");
+  // a cashier rings the next sale; others go home
+  if(sess && sess.role==="cashier"){ newSale(); } else { show("vHome"); }
+}
+function printReceipt(lines, pay){
+  var t=lines.reduce(function(s,l){ return s+l.qty*l.price; },0);
+  var rows=lines.map(function(l){ return "<tr><td>"+l.qty+" x "+esc(l.name)+"</td><td style='text-align:right'>"+money(l.qty*l.price)+"</td></tr>"; }).join("");
+  var html="<html><head><meta charset=utf-8><style>*{font-family:monospace}body{width:80mm;margin:0;padding:6px}"+
+    "h3{text-align:center;margin:4px 0}.m{text-align:center;font-size:11px}table{width:100%;font-size:12px}"+
+    ".t td{border-top:1px dashed #000;font-weight:bold}</style></head><body><h3>AJOSE Herbal Care</h3>"+
+    "<div class=m><b>PROVISIONAL RECEIPT (offline)</b><br>to be confirmed on the PC</div>"+
+    "<div class=m>"+new Date().toLocaleString()+"</div><hr><table>"+rows+
+    "<tr class=t><td>TOTAL</td><td style='text-align:right'>"+money(t)+"</td></tr></table>"+
+    "<div class=m>Payment: "+esc(pay)+"</div><div class=m>Thank you</div></body></html>";
+  // On the phone, print through Android (also offers Save as PDF). In a browser, use an iframe.
+  if (window.AJOSE && typeof AJOSE.printHtml === "function") { AJOSE.printHtml(html); return; }
+  var f=document.createElement("iframe"); f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(f); var d=f.contentWindow.document; d.open(); d.write(html); d.close();
+  setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+}
+/* Print or save as PDF any report view, through Android (or the browser). */
+function printDoc(title, inner){
+  var name=(mirror().clinic_name)||"AJOSE Herbal Care"; var when=new Date().toLocaleString();
+  var css="<style>body{font-family:Arial,sans-serif;color:#17271D;margin:16px}"+
+    ".hd{display:flex;align-items:center;gap:10px;border-bottom:2px solid #15804A;padding-bottom:8px;margin-bottom:12px}"+
+    ".hd img{width:46px;height:46px;border-radius:50%}.hd b{color:#15804A;font-size:15px}.hd .s{color:#5E6E63;font-size:11px}"+
+    "h1{font-size:17px;color:#15804A;margin:6px 0}"+
+    ".per{border:1px solid #ddd;border-left:4px solid #15804A;border-radius:8px;padding:8px 10px;margin-bottom:8px}"+
+    ".per .pt{display:flex;justify-content:space-between}.per .v{font-weight:bold;color:#15804A}.per .ps{color:#5E6E63;font-size:12px}"+
+    "table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}th,td{border-bottom:1px solid #e5e5e5;padding:5px;text-align:left}td.n,th.n{text-align:right}"+
+    ".kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{border:1px solid #ddd;border-top:3px solid #15804A;border-radius:8px;padding:8px}.kpi .v{color:#15804A;font-weight:bold;font-size:15px}.kpi .l{color:#5E6E63;font-size:10px}"+
+    ".atag{background:#F4C430;color:#5a4300;border-radius:999px;font-size:10px;padding:1px 6px}.atag.out{background:#DC2626;color:#fff}"+
+    ".alertbox{border:1px solid #E7B4B4;border-radius:8px;padding:8px;margin-top:8px}"+
+    ".list-item{border-bottom:1px solid #eee;padding:6px 0}.m{color:#5E6E63;font-size:12px}.r{border-bottom:1px solid #eee;padding:6px 0}"+
+    ".foot{margin-top:16px;color:#5E6E63;font-size:11px;text-align:center}</style>";
+  return "<!doctype html><html><head><meta charset='utf-8'>"+css+"</head><body>"+
+    "<div class='hd'><img src='ajose_logo.png'><div><b>"+esc(name)+"</b><div class='s'>"+esc(when)+"</div></div></div>"+
+    "<h1>"+esc(title)+"</h1>"+inner+"<div class='foot'>Ajose health App</div></body></html>";
+}
+function printView(title, inner){
+  var html=printDoc(title, inner);
+  if(window.AJOSE && typeof AJOSE.printHtml==="function"){ AJOSE.printHtml(html); return; }
+  var f=document.createElement("iframe"); f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(f); var d=f.contentWindow.document; d.open(); d.write(html); d.close();
+  setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+}
+
+/* ---- pending + two-way sync ---- */
+function renderPend(){
+  var box=$("pendList"); if(!box) return;
+  var q=loadQ();
+  if(!q.length){ box.innerHTML='<p class="muted">Nothing captured yet.</p>'; return; }
+  box.innerHTML = q.slice().reverse().map(function(x){
+    var label = x.kind==="patient" ? ("Patient: "+(x.data.full_name||"")) :
+                x.kind==="vital" ? "Vitals recorded" :
+                x.kind==="consult" ? ("Consultation: "+(x.data.diagnosis||"notes")) :
+                ("Sale: "+money((x.data.lines||[]).reduce(function(s,l){return s+l.qty*l.price;},0)));
+    var st = x.status==="sent" ? "✓ sent to PC" : "⏳ waiting";
+    return '<div class="list-item"><b>'+esc(label)+'</b><br><span class="muted">'+st+' · '+new Date(x.ts).toLocaleString()+'</span></div>';
+  }).join("");
+}
+async function pullMirror(silent){
+  try{
+    var res = await fetch(serverBase()+"/portal/sync/mirror", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ username:sess.u, password:sess.p }) });
+    if(res.status===401){ if(!silent) toast("Login rejected by the PC. Check your password."); return false; }
+    if(!res.ok){ return false; }
+    var snap = await res.json();
+    setMirror(snap);
+    localStorage.setItem("ajlastpull", snap.server_time || new Date().toISOString());
+    if(snap.user && snap.user.role){ sess.role=snap.user.role; sessionStorage.setItem("ajsess", JSON.stringify(sess)); }
+    return true;
+  }catch(e){ return false; }
+}
+async function pushPending(silent){
+  var pend = pendingItems();
+  if(!pend.length) return true;
+  try{
+    var res = await fetch(serverBase()+"/portal/sync/intake", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ username:sess.u, password:sess.p, items: pend.map(function(x){ return {kind:x.kind, _idem:x._idem, data:x.data}; }) }) });
+    if(res.status===401){ if(!silent) toast("Login rejected by the PC. Check your password."); return false; }
+    if(!res.ok){ if(!silent) toast("PC error ("+res.status+"). Try again."); return false; }
+    var j = await res.json();
+    var done = {}; (j.results||[]).forEach(function(r){ if(r.status==="ok"||r.status==="duplicate") done[r.id]=1; });
+    var q = loadQ(); q.forEach(function(x){ if(done[x._idem]) x.status="sent"; }); saveQ(q);
+    return true;
+  }catch(e){ return false; }
+}
+// Automatic, quiet background sync. No buttons, no toasts: it just sends up any
+// waiting work and pulls the latest copy down whenever the PC is in reach.
+var _syncingB=false;
+var _hubPool=[]; // brand-new work from the other phones, seen before the PC has it
+async function refreshPool(){
+  try{
+    // The hub phone reads its own pool directly; the others fetch it over the network.
+    if(hubOn() && window.AJOSE && typeof AJOSE.getPool==="function"){
+      var j=JSON.parse(AJOSE.getPool()||'{"items":[]}'); _hubPool=j.items||[]; return;
+    }
+    var res=await fetch(serverBase()+"/portal/sync/pool",{cache:"no-store"});
+    if(res.ok){ var d=await res.json(); _hubPool=d.items||[]; }
+  }catch(e){ /* no hub in reach: keep what we have */ }
+}
+// Patients registered on ANY phone but not yet at the PC (own outbox + hub pool).
+function poolPatients(){
+  var seen={}, out=[];
+  pendingItems().filter(function(x){return x.kind==="patient";}).forEach(function(x){ if(!seen[x._idem]){ seen[x._idem]=1; out.push(x); } });
+  (_hubPool||[]).filter(function(x){return x && x.kind==="patient";}).forEach(function(x){ if(x._idem && !seen[x._idem]){ seen[x._idem]=1; out.push(x); } });
+  return out;
+}
+async function autoSync(){
+  if(!sess || _syncingB) return;
+  _syncingB=true;
+  try{ await pushPending(true); await pullMirror(true); await refreshPool(); }catch(e){}
+  try{ await cloudSync(); }catch(e){}
+  _syncingB=false;
+  try{ refreshHome(); if($("vPatients") && $("vPatients").classList.contains("hide")===false) searchPatients(); }catch(e){}
+}
+function syncNow(){ return autoSync(); }
+
+/* ===== Quantum report: read the PDF on the phone, fill the form, compare ===== */
+function qReset(){ try{ $("qFile").value=""; }catch(e){} $("qStatus").textContent=""; $("qOut").innerHTML=""; $("qActions").style.display="none"; window._qInfo=null;
+  $("qWho").textContent = selPatient ? ("Patient: "+(selPatient.full_name||"")) : "Pick the Quantum PDF from the machine. It reads the values and fills the form."; }
+function _rk(a,b){ return (Math.round(a*1000)/1000)+"_"+(Math.round(b*1000)/1000); }
+function qLooksQuantum(t){ var hits=["Analysis Report Card","Quantum","Actual Measurement Value","Testing Item","Normal Range","Testing Time","Normal range"]; var n=0; hits.forEach(function(h){ if(t.indexOf(h)>=0)n++; }); return n>=2; }
+function qBands(text){ var out={}, re=/([<>]?)(\d+\.?\d*)(?:\s*-\s*(\d+\.?\d*))?\(([-+]+)\)/g, m, cur=null;
+  while((m=re.exec(text))){ var pre=m[1],a=parseFloat(m[2]),b=m[3]?parseFloat(m[3]):null,sym=m[4];
+    if(sym==="-"&&b!==null){ cur=_rk(a,b); if(!out[cur])out[cur]=[]; out[cur].push([a,b,"-"]); }
+    else if(cur!==null){ if(pre===">")out[cur].push([a,Infinity,sym]); else if(pre==="<")out[cur].push([-Infinity,a,sym]); else if(b!==null)out[cur].push([a,b,sym]); } }
+  return out; }
+function qSym(lo,hi,v,bands){ var g=bands[_rk(lo,hi)]; if(g){ for(var i=0;i<g.length;i++){ if(g[i][0]<=v&&v<=g[i][1])return g[i][2]; } return "+++"; } return (lo<=v&&v<=hi)?"-":"+"; }
+var Q_HDR={"testing item":1,"normal range":1,"actual measurement value":1,"actual":1,"measurement":1,"value":1,"testing result":1,"testing":1,"result":1,"actual testing results":1,"name":1,"figure":1,"analysis report card":1,"system":1,"item":1};
+var Q_ROW=/^(.{2,46}?)\s+(\d+\.?\d*)\s*-\s*(\d+\.?\d*)\s+(\d+\.?\d*)$/;
+function qRich(text,bands){ var out=[],seen={}; var anchor=/\(([^)]{3,60}?)\)\s*Analysis Report Card/g,marks=[],m;
+  while((m=anchor.exec(text))){ marks.push({cat:m[1].replace(/\s+/g," ").trim(),s:anchor.lastIndex,i:m.index}); }
+  var chunks=[]; if(marks.length){ for(var k=0;k<marks.length;k++){ var st=marks[k].s,en=(k+1<marks.length)?marks[k+1].i:text.length; chunks.push([marks[k].cat,text.slice(st,en)]); } } else chunks=[["",text]];
+  chunks.forEach(function(ch){ var cat=ch[0],seg=ch[1],e=seg.indexOf("Reference Standard"); if(e!==-1)seg=seg.slice(0,e); var buf="";
+    seg.split("\n").forEach(function(ln){ ln=ln.trim(); if(!ln||Q_HDR[ln.toLowerCase()]){ buf=""; return; }
+      var cand=buf?(buf+" "+ln).trim():ln, mm=Q_ROW.exec(cand);
+      if(mm){ var name=mm[1].replace(/\s+/g," ").trim().replace(/:+$/,""); var lo=parseFloat(mm[2]),hi=parseFloat(mm[3]),v=parseFloat(mm[4]);
+        var alpha=(name.match(/[A-Za-z]/g)||[]).length, ok=(name.length>=3&&name.length<=46&&name.indexOf(":")<0&&name.indexOf(";")<0&&!/\(\d|\.\s/.test(name)&&alpha>=3), key=_rk(lo,hi);
+        if(ok&&!seen[key]){ seen[key]=1; var flag=(lo<=v&&v<=hi)?"OK":(v>hi?"HIGH":"LOW"); out.push({category:cat,name:name,low:lo,high:hi,value:v,flag:flag,result:qSym(lo,hi,v,bands)}); }
+        buf=""; } else { buf=(cand.length<46)?cand:""; } }); });
+  return out; }
+function qParse(text){ var info={kind:"Quantum Resonance Analyzer"};
+  var m=/Name\s*[:：.]?\s*(.+?)\s+Sex\s*[:：.]?\s*([A-Za-z]+)\s+Age\s*[:：.]?\s*(\d{1,3})/.exec(text);
+  if(m){ info.patient_name=m[1].replace(/\s+/g," ").replace(/^[ .:\-]+|[ .:\-]+$/g,""); var sx=m[2].toLowerCase(); info.sex=sx.charAt(0)==="m"?"Male":(sx.charAt(0)==="f"?"Female":m[2]); info.age=m[3]; }
+  var fig=/Figure\s*[:：.]?\s*(.+?)\s*\(?\s*(\d+)\s*cm\s*,\s*(\d+)\s*kg/.exec(text);
+  if(fig){ info.figure=fig[1].trim(); info.height_cm=fig[2]; info.weight_kg=fig[3]; }
+  var tt=/Testing\s*Time\s*[:：.]?\s*([\d/]+\s+[\d:]+)/.exec(text); info.tested_at=tt?tt[1]:null;
+  var bands=qBands(text), meas=qRich(text,bands);
+  if(meas.length<10){ var re=/([A-Za-z][A-Za-z \/()\-]+?)\s+(\d+\.\d+)\s*-\s*(\d+\.\d+)\s+(\d+\.\d+)/g,mm,seen={}; meas=[];
+    while((mm=re.exec(text))){ var nm=mm[1].replace(/\s+/g," ").trim(),key=nm+mm[2]+mm[3]+mm[4]; if(seen[key])continue; seen[key]=1;
+      var lo=parseFloat(mm[2]),hi=parseFloat(mm[3]),v=parseFloat(mm[4]),flag=(lo<=v&&v<=hi)?"OK":(v>hi?"HIGH":"LOW"); meas.push({category:"",name:nm,low:lo,high:hi,value:v,flag:flag,result:qSym(lo,hi,v,bands)}); } }
+  info.measurements=meas; info.highs=meas.filter(function(x){return x.flag==="HIGH";}); info.lows=meas.filter(function(x){return x.flag==="LOW";});
+  info.total=meas.length; info.abnormal=info.highs.length+info.lows.length; return info; }
+async function qReadPdf(file){
+  var buf=await file.arrayBuffer();
+  var pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  var pages=[];
+  for(var i=1;i<=pdf.numPages;i++){ var pg=await pdf.getPage(i); var tc=await pg.getTextContent();
+    var byY={}; tc.items.forEach(function(it){ if(!it.str) return; var y=Math.round(it.transform[5]); (byY[y]=byY[y]||[]).push(it); });
+    var ys=Object.keys(byY).map(Number).sort(function(a,b){return b-a;});
+    var lines=ys.map(function(y){ return byY[y].sort(function(a,b){return a.transform[4]-b.transform[4];}).map(function(it){return it.str;}).join(" ").replace(/\s+/g," ").trim(); });
+    pages.push(lines.join("\n"));
+  }
+  return pages.join("\n");
+}
+async function qPick(){
+  var f=$("qFile").files[0]; if(!f) return;
+  $("qOut").innerHTML=""; $("qActions").style.display="none"; $("qStatus").textContent="Reading the file…";
+  if(!window.pdfjsLib){ $("qStatus").textContent="PDF reader not ready. Reopen the app and try again."; return; }
+  try{
+    var text=await qReadPdf(f);
+    if(!qLooksQuantum(text)){ $("qStatus").textContent="This does not look like a Quantum PDF report. If it is a scanned picture, it needs the PC to read it."; return; }
+    var info=qParse(text); window._qInfo=info; $("qStatus").textContent="";
+    qRenderResult(info); $("qActions").style.display="block";
+  }catch(e){ $("qStatus").textContent="Could not read this PDF on the phone. If it is a scanned picture, use the PC."; }
+}
+function qRenderResult(info){
+  var h="";
+  h+='<div class="per"><div class="pt"><b>'+esc(info.patient_name||"Reading")+'</b><span class="v">'+info.total+' items</span></div>'+
+     '<div class="ps">'+(info.sex?esc(info.sex)+", age "+esc(info.age||"?")+" · ":"")+info.abnormal+' outside normal range'+(info.tested_at?(" · "+esc(info.tested_at)):"")+'</div></div>';
+  h+='<table class="etable"><tr><th>Item</th><th class="n">Normal</th><th class="n">Value</th><th class="n">Flag</th></tr>';
+  info.measurements.forEach(function(m){
+    var col=m.flag==="HIGH"?"#B91C1C":(m.flag==="LOW"?"#B45309":"#15804A");
+    h+='<tr><td>'+esc(m.name)+(m.category?('<div class="m">'+esc(m.category)+'</div>'):"")+'</td><td class="n">'+m.low+'-'+m.high+'</td><td class="n">'+m.value+'</td><td class="n" style="color:'+col+';font-weight:700">'+m.flag+(m.result&&m.result!=="-"?(" "+m.result):"")+'</td></tr>';
+  });
+  h+='</table>';
+  $("qOut").innerHTML=h;
+}
+function qKey(){ if(selPatient){ return selPatient._pending?("r"+selPatient._ref):("p"+selPatient.id); } var nm=(window._qInfo&&window._qInfo.patient_name)||"unknown"; return "n"+nm.toLowerCase().replace(/\s+/g," ").trim(); }
+function qStore(){ try{ return JSON.parse(localStorage.getItem("ajQuantum")||"{}"); }catch(e){ return {}; } }
+function qSave(){
+  if(!window._qInfo){ toast("Read a file first"); return; }
+  var all=qStore(), key=qKey(); if(!all[key]) all[key]=[];
+  all[key].push({ when:Date.now(), tested_at:window._qInfo.tested_at||"", patient_name:window._qInfo.patient_name||"",
+    measurements:window._qInfo.measurements.map(function(m){return {name:m.name,value:m.value,low:m.low,high:m.high,flag:m.flag};}) });
+  try{ localStorage.setItem("ajQuantum", JSON.stringify(all)); }catch(e){ toast("Storage full; could not save."); return; }
+  toast("Quantum reading saved on this phone.");
+  $("qActions").style.display="none";
+}
+function qCompare(){ if(window._qInfo){ qSave(); } renderQCompare(qKey()); show("vQCompare"); }
+function renderQCompare(key){
+  var reads=(qStore()[key]||[]).slice().sort(function(a,b){return a.when-b.when;});
+  var box=$("qcOut");
+  if(reads.length<2){ box.innerHTML='<p class="muted">Only one reading saved for this patient so far. Save another Quantum report later to see the change over time.</p>'; return; }
+  var dates=reads.map(function(r){ return r.tested_at || new Date(r.when).toLocaleDateString(); });
+  var names={}; reads.forEach(function(r){ r.measurements.forEach(function(m){ names[m.name]=m; }); });
+  var rows=Object.keys(names).sort();
+  var h='<p class="muted">'+reads.length+' readings compared. Arrow shows the change from the first to the latest.</p>';
+  h+='<table class="etable"><tr><th>Item</th>'+dates.map(function(d){return '<th class="n">'+esc(d)+'</th>';}).join("")+'<th class="n">Trend</th></tr>';
+  rows.forEach(function(nm){
+    var vals=reads.map(function(r){ var mm=r.measurements.filter(function(x){return x.name===nm;})[0]; return mm?mm.value:null; });
+    var first=null,last=null; for(var i=0;i<vals.length;i++){ if(vals[i]!=null){ if(first==null)first=vals[i]; last=vals[i]; } }
+    var trend="–"; if(first!=null&&last!=null){ if(last>first)trend="▲ up"; else if(last<first)trend="▼ down"; else trend="= same"; }
+    var ref=names[nm]; var cells=vals.map(function(v){ if(v==null)return '<td class="n">·</td>'; var col=(ref&&(v<ref.low))?"#B45309":((ref&&v>ref.high)?"#B91C1C":"#15804A"); return '<td class="n" style="color:'+col+'">'+v+'</td>'; }).join("");
+    h+='<tr><td>'+esc(nm)+(ref?('<div class="m">'+ref.low+'-'+ref.high+'</div>'):"")+'</td>'+cells+'<td class="n">'+trend+'</td></tr>';
+  });
+  h+='</table>';
+  box.innerHTML=h;
+}
+
+/* ---- boot ---- */
+(function(){
+  $("sv").value = serverBase();
+  try{ var qp=new URLSearchParams(location.search); if(qp.get("server")){ localStorage.setItem("ajserver", qp.get("server").replace(/\/+$/,"")); $("sv").value=serverBase(); } }catch(e){}
+  // Automatic connect: if a cloud link is baked in and this phone has none yet,
+  // use it and turn cloud sync on, so the device connects with no setup.
+  try{ if(DEFAULT_CLOUD_URL && !localStorage.getItem("ajCloudUrl")){ localStorage.setItem("ajCloudUrl",DEFAULT_CLOUD_URL); localStorage.setItem("ajCloudSecret",DEFAULT_CLOUD_SECRET); localStorage.setItem("ajCloudOn","1"); } }catch(e){}
+  try{ var wf=$("loginWeb"); if(wf){ var w=clinicWeb(); wf.textContent=w||""; wf.style.display=w?"":"none"; } }catch(e){}
+  var cn=(mirror().clinic_name)||""; if(cn) $("clinicName").textContent=cn;
+  // If this phone was set as the hub, start serving again on launch.
+  try{ if(hubOn() && window.AJOSE && typeof AJOSE.startHub==="function"){ AJOSE.startHub(8080); hubPush(); startHubLoop(); } }catch(e){}
+  // Automatic background sync: send up and pull down on its own, no buttons.
+  setInterval(function(){ autoSync(); }, 15000);
+  window.addEventListener("online", function(){ autoSync(); });
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) autoSync(); });
+  var s = sessionStorage.getItem("ajsess");
+  if(s){ try{ sess=JSON.parse(s); enterHome(); return; }catch(e){} }
+  show("vLogin");
+  showFpIfAny();
+})();
+</script>
+</body>
+</html>

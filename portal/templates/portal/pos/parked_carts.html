@@ -1,0 +1,54 @@
+{% extends "portal/base.html" %}
+{% block title %}Parked Carts{% endblock %}
+{% block content %}
+<h1 class="page-title">📋 Parked Carts</h1>
+
+<p class="muted" style="font-size:13px;margin-bottom:14px">
+  Carts you paused to help another customer. Click <b>▶ Resume</b> to reopen
+  a cart and continue billing. Older parked carts appear at the bottom.
+</p>
+
+{% if rows %}
+<div class="card">
+  <div class="card-title">Your parked carts ({{ rows|length }})</div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Customer / Label</th>
+        <th>Parked at</th>
+        <th class="text-right">Total</th>
+        <th class="text-center">Actions</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><b>{{ r.label }}</b></td>
+          <td><small>{{ r.created_at| portal_dt }}</small></td>
+          <td class="text-right"><b>{{ r.total| portal_money }}</b></td>
+          <td class="text-center" style="white-space:nowrap">
+            <a class="btn btn-success" style="padding:5px 14px"
+               href="{{ url_for('portal_pos.cart', resume=r.id) }}">▶ Resume</a>
+            <button type="button" class="btn btn-danger" style="padding:5px 10px"
+                    onclick="if(confirm('Discard parked cart {{ r.label|e }}? The items will be lost.')) document.getElementById('delpc{{ r.id }}').submit();">🗑 Discard</button>
+            <form id="delpc{{ r.id }}" method="post" style="display:none"
+                  action="{{ url_for('portal_pos.parked_cart_delete', pid=r.id) }}"></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+  <div class="card">
+    <div class="card-body" style="text-align:center;color:#9CA3AF;padding:30px">
+      No parked carts. Park a cart from the <a href="{{ url_for('portal_pos.cart') }}">walk-in cart</a> page when you need to help another customer.
+    </div>
+  </div>
+{% endif %}
+
+<div style="text-align:center;margin-top:14px">
+  <a href="{{ url_for('portal_pos.cart') }}" class="btn btn-primary">← Back to walk-in cart</a>
+  <a href="{{ url_for('portal_pos.dashboard') }}" class="btn btn-secondary">Back to POS</a>
+</div>
+{% endblock %}

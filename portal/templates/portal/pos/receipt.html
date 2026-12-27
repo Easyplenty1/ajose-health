@@ -1,0 +1,569 @@
+{% extends "portal/base.html" %}
+{% block title %}Receipt {{ sale.receipt_no }}{% endblock %}
+{% block head_extra %}
+<style>
+  /* ════════════════════════════════════════════════════════════════
+     MODERN MINIMAL THERMAL RECEIPT (80mm)
+     Clean typography, generous whitespace, clear hierarchy.
+     Optimised for 80mm thermal printers but also looks great on
+     screen and on A4 (will print in the same narrow strip).
+  ════════════════════════════════════════════════════════════════ */
+
+  :root {
+    --rcpt-width: 76mm;        /* fits 80mm paper with small margin */
+    --rcpt-ink: #000;          /* pure black for thermal */
+    --rcpt-ink-soft: #000;     /* ALSO pure black, no grays anywhere */
+    --rcpt-line: #000;
+    --rcpt-line-soft: #000;
+  }
+
+  /* ─── Print rules ──────────────────────────────────────────── */
+  @media print {
+    @page {
+      size: 80mm auto;
+      margin: 2mm;
+    }
+    html, body { background: white !important; }
+    .app-header, .nav-bar, .no-print, .page-title { display: none !important; }
+    /* Hide on the printout, but keep on the on-screen invoice (saved) */
+    .rcpt-qr, .print-hide { display: none !important; }
+    body * { color: black !important; }
+    /* PURE B&W ENFORCEMENT FOR PRINT */
+    .receipt-box,
+    .receipt-box * {
+      color: #000 !important;
+      background: transparent !important;
+      background-color: transparent !important;
+      border-color: #000 !important;
+      box-shadow: none !important;
+    }
+    .receipt-box {
+      background: #fff !important;
+      filter: grayscale(100%) contrast(1.2) !important;
+      -webkit-filter: grayscale(100%) contrast(1.2) !important;
+      border: none !important;
+      max-width: 100% !important; width: 76mm !important;
+      padding: 0 !important; margin: 0 !important;
+    }
+  }
+
+  /* ─── Receipt box ──────────────────────────────────────────── */
+  .receipt-box {
+    background: #ffffff;
+    color: #000;
+    width: var(--rcpt-width);
+    max-width: 100%;
+    margin: 0 auto;
+    position: relative;
+    padding: 5mm 4mm;
+    border-radius: 4px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.3);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "Helvetica Neue", Arial, sans-serif;
+    font-size: 9px;
+    line-height: 1.3;
+    text-align: center;
+    /* The whole receipt is rendered in grayscale so any leftover
+       colored element (badges, accents) is forced to black/gray/white.
+       Combined with the !important color rules below, the result is
+       a perfectly clean monochrome printout. */
+    filter: grayscale(100%) contrast(1.1);
+    -webkit-filter: grayscale(100%) contrast(1.1);
+  }
+  /* PURE BLACK & WHITE OVERRIDE, every element inside the receipt
+     prints solid black ink on white paper. No gray tones. */
+  .receipt-box,
+  .receipt-box * {
+    color: #000 !important;
+    background-color: transparent !important;
+    border-color: #000 !important;
+  }
+  .receipt-box {
+    background: #ffffff !important;
+  }
+  /* Spans and divs that had grey background tints, keep them readable */
+  .receipt-box tr.section-header td {
+    background: #fff !important;
+  }
+
+  /* All text rendered ultra-bold for clean thermal printing.
+     The text-shadow trick stacks tiny offset shadows around each
+     character, visually heavier than font-weight: 900 alone. */
+  .receipt-box, .receipt-box * {
+    font-weight: 900 !important;
+    text-shadow:
+      0 0 0.4px currentColor,
+      0.3px 0 0.4px currentColor,
+      -0.3px 0 0.4px currentColor;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* The grand total + clinic name get an extra-heavy stack */
+  .receipt-box .rcpt-clinic-name,
+  .receipt-box .rcpt-grand,
+  .receipt-box .rcpt-thanks,
+  .receipt-box .rcpt-label {
+    text-shadow:
+      0 0 0.5px currentColor,
+      0.4px 0 0.5px currentColor,
+      -0.4px 0 0.5px currentColor,
+      0 0.4px 0.5px currentColor,
+      0 -0.4px 0.5px currentColor;
+  }
+
+  /* ─── Logo at the top ──────────────────────────────────────── */
+  .rcpt-logo-wrap {
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .rcpt-logo {
+    max-height: 60px;          /* slightly larger for better visibility */
+    max-width: 92%;
+    object-fit: contain;
+    /* PURE BLACK & WHITE: grayscale + extreme contrast pushes mid-grays
+       to either pure black or pure white. Combined with mix-blend-mode,
+       any white background disappears and dark parts print as solid black. */
+    filter: grayscale(100%) contrast(3) brightness(0.9);
+    mix-blend-mode: multiply;
+    display: inline-block;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+  @media print {
+    .rcpt-logo {
+      /* Even harder on print so thermal output stays crisp */
+      filter: grayscale(100%) contrast(5) brightness(0.85) !important;
+      mix-blend-mode: multiply !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+
+  /* ─── Clinic header ────────────────────────────────────────── */
+  .rcpt-clinic {
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .rcpt-clinic-name {
+    font-size: 12.5px;
+    line-height: 1.12;
+    margin: 0 0 2px 0;
+    letter-spacing: .3px;
+    font-weight: 900 !important;
+  }
+  .rcpt-clinic-tagline {
+    font-size: 9px;
+    font-style: italic;
+    color: var(--rcpt-ink-soft);
+    margin: 0 0 4px;
+  }
+  .rcpt-clinic-meta {
+    font-size: 9.5px;
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  /* ─── Divider lines ────────────────────────────────────────── */
+  .rcpt-rule {
+    border: none;
+    border-top: 1px solid var(--rcpt-ink);
+    margin: 4px 0;
+  }
+  .rcpt-rule-thick {
+    border-top: 2px solid var(--rcpt-ink);
+    margin: 5px 0;
+  }
+  .rcpt-rule-dotted {
+    border-top: 1px dotted var(--rcpt-ink);
+    margin: 6px 0;
+  }
+
+  /* ─── "RECEIPT" badge label ────────────────────────────────── */
+  .rcpt-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 4px 0;
+  }
+  .rcpt-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    font-weight: 900 !important;
+  }
+  .rcpt-label-no {
+    font-size: 10px;
+    font-family: "Courier New", monospace;
+    color: var(--rcpt-ink-soft);
+  }
+
+  /* ─── Reprint badge ────────────────────────────────────────── */
+  .rcpt-reprint {
+    display: inline-block;
+    border: 1px solid var(--rcpt-ink);
+    padding: 2px 8px;
+    font-size: 9px;
+    letter-spacing: 1px;
+    margin: 4px 0;
+    text-transform: uppercase;
+  }
+
+  /* ─── Meta info rows (Date, Cashier, Patient) ──────────────── */
+  .rcpt-meta-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    font-size: 10px;
+    margin: 4px 0;
+  }
+  .rcpt-meta-grid dt {
+    color: var(--rcpt-ink-soft);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    font-size: 9px;
+    margin: 0;
+  }
+  .rcpt-meta-grid dd {
+    margin: 0;
+    text-align: right;
+  }
+
+  /* ─── Items table (invoice-style fixed columns) ────────────── */
+  .rcpt-items {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 7.5px;
+    margin: 6px 0;
+  }
+  .rcpt-items th {
+    text-align: left;
+    padding: 4px 2px;
+    border-bottom: 1px solid var(--rcpt-ink);
+    text-transform: uppercase;
+    font-size: 9px;
+    letter-spacing: .5px;
+  }
+  .rcpt-items th.col-qty,
+  .rcpt-items td.col-qty   { text-align: center; width: 9mm; white-space: nowrap; vertical-align: top; }
+  .rcpt-items th.col-sub,
+  .rcpt-items td.col-sub   { text-align: right; width: 22mm; white-space: nowrap; vertical-align: top; }
+  .rcpt-items .unit-note   { font-size: 7px; color: var(--rcpt-ink-soft); }
+  .rcpt-items td {
+    padding: 4px 2px;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+  .rcpt-items tr.section-header td {
+    text-align: left;
+    text-transform: uppercase;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--rcpt-ink-soft);
+    border-top: 1px dotted var(--rcpt-ink);
+    border-bottom: 1px dotted var(--rcpt-ink);
+    padding: 4px 2px;
+    background: rgba(0,0,0,.03);
+  }
+
+  /* ─── Totals block ─────────────────────────────────────────── */
+  .rcpt-totals {
+    margin-top: 4px;
+  }
+  .rcpt-totals .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 1px 0;
+    font-size: 8.5px;
+  }
+  .rcpt-totals .row.subtotal {
+    color: var(--rcpt-ink-soft);
+  }
+  .rcpt-grand {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 4px 0;
+    padding: 4px 4px;
+    border: 2px solid var(--rcpt-ink);
+    font-size: 11.5px;
+    font-weight: 900 !important;
+    text-transform: uppercase;
+  }
+  .rcpt-grand .label { letter-spacing: 2px; font-size: 9.5px; }
+  .rcpt-pay {
+    text-align: center;
+    font-size: 10px;
+    margin: 4px 0;
+    padding: 3px;
+    border: 1px dashed var(--rcpt-ink);
+  }
+
+  /* ─── QR code & footer ─────────────────────────────────────── */
+  .rcpt-qr {
+    text-align: center;
+    margin: 12px 0 6px;
+    padding: 6px;
+    border: 1px solid var(--rcpt-ink);
+    border-radius: 4px;
+  }
+  .rcpt-qr img {
+    width: 32mm;
+    height: 32mm;
+    display: inline-block;
+    image-rendering: pixelated;
+  }
+  .rcpt-qr-caption {
+    font-size: 9px;
+    color: var(--rcpt-ink);
+    margin-top: 4px;
+    line-height: 1.3;
+  }
+  .rcpt-footer {
+    text-align: center;
+    margin-top: 8px;
+  }
+  .rcpt-thanks {
+    font-size: 10px;
+    margin: 4px 0;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 900 !important;
+  }
+  .rcpt-tagline-bottom {
+    font-size: 9px;
+    font-style: italic;
+    color: var(--rcpt-ink-soft);
+    margin: 2px 0;
+  }
+  .rcpt-motto {
+    font-size: 9px;
+    margin: 4px 0;
+    padding: 4px;
+    border-top: 1px dotted var(--rcpt-ink);
+    border-bottom: 1px dotted var(--rcpt-ink);
+    font-style: italic;
+  }
+  .rcpt-powered {
+    font-size: 8px;
+    color: var(--rcpt-ink-soft);
+    margin: 6px 0 0;
+    letter-spacing: .5px;
+  }
+  /* Two logo watermarks: one behind the top half, one behind the bottom half */
+  .rcpt-wm {
+    position: absolute; left: 50%;
+    transform: translate(-50%, -50%); z-index: 0;
+    width: 78%; max-width: 64mm; text-align: center;
+    pointer-events: none;
+  }
+  .rcpt-wm.top    { top: 30%; }
+  .rcpt-wm.bottom { top: 74%; }
+  .rcpt-wm img {
+    width: 100%; object-fit: contain; opacity: .45;
+  }
+  .receipt-box > :not(.rcpt-wm) { position: relative; z-index: 1; }
+  @media print {
+    /* The receipt box uses a grayscale+contrast filter that washes out faint
+       grays, so the watermark needs a stronger opacity to survive on paper. */
+    .rcpt-wm img {
+      opacity: .66;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="no-print" style="text-align:center;margin:0 0 12px">
+  <button class="btn btn-primary" style="padding:10px 24px;font-size:14px"
+          onclick="window.print()">🖨 Print receipt</button>
+  <a class="btn btn-secondary" style="padding:10px 16px"
+     href="{{ url_for('portal_pos.dashboard') }}">← Back to POS</a>
+  {% if sale.visit_id %}
+  <a class="btn btn-secondary" style="padding:10px 16px"
+     href="{{ url_for('portal_clinic.visit_slip', vid=sale.visit_id) }}" target="_blank">🖨 Registration slip</a>
+  {% endif %}
+</div>
+
+{# Reprint detection: only based on age, NEVER reveal AJOSE source #}
+{% set age_seconds = (current_time - sale.created_at).total_seconds() if current_time else 0 %}
+{% set is_reprint = age_seconds > 120 %}
+
+{# Strip [AJOSE Historical] tags from item names so customer never sees them #}
+{% set service_items = sale.items|selectattr('item_type', 'equalto', 'SERVICE')|list %}
+{% set stock_items   = sale.items|selectattr('item_type', 'equalto', 'STOCK')|list %}
+{% set service_total = service_items|sum(attribute='subtotal') %}
+{% set stock_total   = stock_items|sum(attribute='subtotal') %}
+
+<div class="receipt-box">
+
+  {% if LOGO_URL %}<div class="rcpt-wm top"><img src="{{ LOGO_URL }}" alt=""></div><div class="rcpt-wm bottom"><img src="{{ LOGO_URL }}" alt=""></div>{% endif %}
+
+  <!-- CLINIC HEADER -->
+  <div class="rcpt-clinic">
+    <h1 class="rcpt-clinic-name">{{ CLINIC_NAME }}</h1>
+    {% if CLINIC_TAGLINE %}
+      <div class="rcpt-clinic-tagline">{{ CLINIC_TAGLINE }}</div>
+    {% endif %}
+    {% if CLINIC_ADDRESS %}
+      <div class="rcpt-clinic-meta">{{ CLINIC_ADDRESS }}</div>
+    {% endif %}
+    {% if CLINIC_PHONE %}
+      <div class="rcpt-clinic-meta">Tel: {{ CLINIC_PHONE }}</div>
+    {% endif %}
+    {% if CLINIC_EMAIL %}
+      <div class="rcpt-clinic-meta">{{ CLINIC_EMAIL }}</div>
+    {% endif %}
+  </div>
+
+  <hr class="rcpt-rule-thick">
+
+  <!-- RECEIPT LABEL + NUMBER -->
+  <div class="rcpt-label-row">
+    <span class="rcpt-label">Receipt</span>
+    <span class="rcpt-label-no">#{{ sale.receipt_no }}</span>
+  </div>
+
+  {% if is_reprint %}
+    <div class="rcpt-reprint">
+      ✦ Re-print · {{ now.strftime('%Y-%m-%d %H:%M') }}
+    </div>
+  {% endif %}
+
+  <!-- META INFO -->
+  <dl class="rcpt-meta-grid">
+    <dt>Date</dt>
+    <dd>{{ sale.created_at.strftime('%Y-%m-%d') }}</dd>
+    <dt>Time</dt>
+    <dd>{{ sale.created_at.strftime('%H:%M:%S') }}</dd>
+    <dt>Cashier</dt>
+    <dd>
+      {% if sale.cashier %}{{ sale.cashier.full_name }}
+      {% elif sale.legacy_cashier_name %}{{ sale.legacy_cashier_name }}
+      {% else %}
+      {% endif %}
+    </dd>
+    {% if sale.visit and sale.visit.patient %}
+      <dt>Patient</dt>
+      <dd>{{ sale.visit.patient.full_name }}</dd>
+      <dt>Patient ID</dt>
+      <dd>{{ sale.visit.patient.patient_code }}</dd>
+    {% endif %}
+    <dt>Payment</dt>
+    <dd>{{ sale.payment_method }}</dd>
+  </dl>
+
+  <hr class="rcpt-rule">
+
+  <!-- ITEMS TABLE (grouped: services first, then stock) -->
+  <table class="rcpt-items">
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th class="col-qty">Qty</th>
+        <th class="col-sub">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if service_items %}
+      <tr class="section-header">
+        <td colspan="3">💉 Services</td>
+      </tr>
+      {% for it in service_items %}
+        <tr>
+          <td>{{ (it.name or '').replace('[AJOSE Historical]', '').replace('  ', ' ').strip() }}<br>
+            <span class="unit-note">@ {{ it.unit_price| portal_money }}</span></td>
+          <td class="col-qty">{{ it.qty }}</td>
+          <td class="col-sub">{{ it.subtotal| portal_money }}</td>
+        </tr>
+      {% endfor %}
+      {% endif %}
+
+      {% if stock_items %}
+      <tr class="section-header">
+        <td colspan="3">📦 Pharmacy / Stock</td>
+      </tr>
+      {% for it in stock_items %}
+        <tr>
+          <td>
+            {{ (it.name or '').replace('[AJOSE Historical]', '').replace('  ', ' ').strip() }}
+            {% if it.kind == 'PIECE' %}<small style="color:var(--rcpt-ink-soft)">(piece)</small>{% endif %}<br>
+            <span class="unit-note">@ {{ it.unit_price| portal_money }}</span></td>
+          <td class="col-qty">{{ it.qty }}</td>
+          <td class="col-sub">{{ it.subtotal| portal_money }}</td>
+        </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+
+  <hr class="rcpt-rule">
+
+  <!-- TOTALS BREAKDOWN -->
+  <div class="rcpt-totals">
+    {% if service_items and stock_items %}
+      <div class="row subtotal">
+        <span>💉 Services subtotal</span>
+        <span>{{ service_total| portal_money }}</span>
+      </div>
+      <div class="row subtotal">
+        <span>📦 Pharmacy subtotal</span>
+        <span>{{ stock_total| portal_money }}</span>
+      </div>
+    {% endif %}
+    <div class="row subtotal">
+      <span>Items count</span>
+      <span>{{ sale.items|length }}</span>
+    </div>
+  </div>
+
+  <!-- GRAND TOTAL -->
+  <div class="rcpt-grand">
+    <span class="label">Total</span>
+    <span>{{ sale.total| portal_money }}</span>
+  </div>
+
+  <!-- PAYMENT METHOD -->
+  <div class="rcpt-pay">
+    {% if sale.payment_method == 'SPLIT' %}
+      <b>SPLIT PAYMENT</b><br>
+      {% if sale.cash_paid and sale.cash_paid > 0 %}💵 Cash: {{ sale.cash_paid| portal_money }}<br>{% endif %}
+      {% if sale.transfer_paid and sale.transfer_paid > 0 %}🏦 Transfer: {{ sale.transfer_paid| portal_money }}<br>{% endif %}
+      {% if sale.card_paid and sale.card_paid > 0 %}💳 Card: {{ sale.card_paid| portal_money }}<br>{% endif %}
+      {% if sale.pos_paid and sale.pos_paid > 0 %}📱 POS: {{ sale.pos_paid| portal_money }}<br>{% endif %}
+      {% if sale.change_given and sale.change_given > 0 %}<span style="border-top:1px dashed #000;display:block;margin-top:3px;padding-top:3px">↩ Change given: <b>{{ sale.change_given| portal_money }}</b></span>{% endif %}
+    {% else %}
+      Paid via <b>{{ sale.payment_method }}</b>
+      {% if sale.change_given and sale.change_given > 0 %}
+        <br>↩ Change: <b>{{ sale.change_given| portal_money }}</b>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- QR CODE: contains clinic vCard. Scan with any phone camera to
+       see clinic name + address + phone, with option to save as contact. -->
+  <div class="rcpt-qr">
+    <img src="{{ url_for('portal_pos.receipt_qr', sid=sale.id) }}"
+         alt="Scan QR for clinic info">
+    <div class="rcpt-qr-caption">Scan with your phone to save<br>clinic details to contacts<br><b>(kept on the system, not printed)</b></div>
+  </div>
+
+  <hr class="rcpt-rule-dotted">
+
+  <!-- FOOTER / THANK YOU -->
+  <div class="rcpt-footer">
+    <div class="rcpt-thanks">
+      {% if RECEIPT_FOOTER %}{{ RECEIPT_FOOTER }}{% else %}Thank You!{% endif %}
+    </div>
+    <div class="rcpt-tagline-bottom">Get well soon · We appreciate your visit</div>
+
+    {% if RECEIPT_MOTTO %}
+      <div class="rcpt-motto">{{ RECEIPT_MOTTO }},</div>
+    {% endif %}
+  </div>
+
+</div>
+
+{% endblock %}

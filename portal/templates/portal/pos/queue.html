@@ -1,0 +1,25 @@
+{% extends "portal/base.html" %}
+{% block content %}
+<h1 class="page-title">🧾 Billing Queue (from doctor)</h1>
+<table>
+  <thead><tr>
+    <th>Visit #</th><th>Time</th><th>Code</th><th>Patient</th>
+    <th>Diagnosis</th><th>Doctor</th><th>Action</th>
+  </tr></thead>
+  <tbody>
+  {% for visit, patient, prescription, doctor in visits %}
+    <tr>
+      <td>{{ visit.id }}</td>
+      <td>{{ visit.visit_date| portal_dt }}</td>
+      <td>{{ patient.patient_code }}</td>
+      <td>{{ patient.full_name }}</td>
+      <td>{{ (prescription.diagnosis if prescription else '') | truncate(80) }}</td>
+      <td>{{ doctor.full_name if doctor else '-' }}</td>
+      <td><a class="btn btn-primary" href="{{ url_for('portal_pos.cart', vid=visit.id) }}">Bill →</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted text-center">No patients waiting to be billed.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

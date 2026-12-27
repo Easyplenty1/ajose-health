@@ -1,0 +1,52 @@
+{% extends "portal/base.html" %}
+{% block title %}Services Bill, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">💉 Services Bill, {{ patient_label }}</h1>
+
+<div class="pos-grid">
+  <!-- LEFT: services catalog -->
+  <div class="pos-pane">
+    <h3>Available services</h3>
+    <input id="catSearch" type="search" placeholder="Type to filter…"
+           style="width:100%;padding:9px;margin-bottom:8px;border-radius:5px;border:none">
+    <div style="max-height:55vh;overflow:auto">
+      <table class="compact">
+        <thead><tr>
+          <th>Type</th><th>Name</th><th class="text-right">Price</th><th class="text-center">Add</th>
+        </tr></thead>
+        <tbody id="catList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RIGHT: cart -->
+  <div class="pos-pane">
+    <h3>Charges</h3>
+    <div style="max-height:55vh;overflow:auto">
+      <table class="compact">
+        <thead><tr>
+          <th>Type</th><th>Service</th><th class="text-center">Qty</th>
+          <th class="text-right">Price</th><th class="text-right">Subtotal</th><th></th>
+        </tr></thead>
+        <tbody id="cartList"></tbody>
+      </table>
+    </div>
+    <div id="cartTotal" class="cart-total">TOTAL  {{ CURRENCY }}0.00</div>
+    <div class="pos-pay">
+      <label style="color:var(--gold-soft)">Payment:</label>
+      <select id="payMethod">
+        <option>CASH</option><option>TRANSFER</option><option>CARD</option><option>POS</option>
+      </select>
+    </div>
+    <button id="checkoutBtn" class="btn btn-success btn-block">
+      ✓ CHARGE & PRINT RECEIPT
+    </button>
+  </div>
+</div>
+
+<script>
+  window.NURSE_VISIT_ID = {{ vid|tojson if vid else 'null' }};
+  window.CURRENCY = "{{ CURRENCY }}";
+</script>
+<script src="{{ url_for('portal_main.static', filename='js/services_bill.js') }}"></script>
+{% endblock %}

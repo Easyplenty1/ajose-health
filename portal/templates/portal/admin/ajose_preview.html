@@ -1,0 +1,180 @@
+{% extends "portal/base.html" %}
+{% block title %}AJOSE Preview, {{ APP_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">🔍 Preview: {{ r.filename }}</h1>
+<p class="muted" style="font-size:13px;margin:-8px 0 18px">
+  File size: <b>{{ r.size_kb }} KB</b> · Tables found: {{ r.tables_found|length }}<br>
+  This is a preview, nothing has been imported yet.
+</p>
+
+<div class="card" style="border-color:#10B981">
+  <div class="card-title" style="background:#064E3B;color:#A7F3D0">
+    📊 What's inside this file
+  </div>
+  <div class="card-body" style="padding:0">
+    <table class="compact">
+      <thead><tr>
+        <th>Table</th>
+        <th class="text-center">Row count</th>
+        <th>Date range</th>
+        <th class="text-right">Revenue</th>
+      </tr></thead>
+      <tbody>
+      {% set label_map = {
+        "users":             "👥 Users",
+        "menu_items":        "📦 Products / Inventory",
+        "treatments":        "💉 Treatments / Services",
+        "patient_records":   "🩺 Patients (medical records)",
+        "sales":             "💰 Cashier Sales",
+        "sale_items":        "🛒 Sale line items",
+        "prescriptions":     "💊 Prescriptions",
+        "treatment_records": "📋 Treatment receipts",
+        "stock_ledger":      "📈 Stock movement history",
+        "settings":          "⚙ Clinic settings",
+      } %}
+      {% for tname, info in r.rows.items() %}
+        <tr>
+          <td><b>{{ label_map.get(tname, tname) }}</b><br>
+              <small class="muted" style="font-size:11px">{{ tname }}</small></td>
+          <td class="text-center">
+            {% if info.count is number %}
+              {% if info.count == 0 %}
+                <span style="color:#9CA3AF">0</span>
+              {% else %}
+                <b style="color:#10B981;font-size:15px">{{ info.count }}</b>
+              {% endif %}
+            {% else %}
+              <span class="muted" style="font-size:11px">{{ info.count }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if info.date_from %}
+              <small>{{ info.date_from }} → {{ info.date_to }}</small>
+            {% endif %}
+          </td>
+          <td class="text-right">
+            {% if info.total_revenue is defined %}
+              <b>{{ info.total_revenue| portal_money }}</b>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Verdict + action -->
+{% set has_sales = r.rows.get('sales', {}).count is number and r.rows.get('sales', {}).count > 0 %}
+{% set has_users = r.rows.get('users', {}).count is number and r.rows.get('users', {}).count > 0 %}
+{% set has_stock = r.rows.get('menu_items', {}).count is number and r.rows.get('menu_items', {}).count > 0 %}
+
+<div class="card" style="margin-top:18px;
+  {% if has_sales %}border-color:#10B981{% else %}border-color:#F59E0B{% endif %}">
+  <div class="card-title" style="
+    {% if has_sales %}background:#064E3B;color:#A7F3D0{% else %}background:#78350F;color:#FDE68A{% endif %}">
+    {% if has_sales %}✅ This file has real data, ready to import{% else %}⚠ This file looks empty, try another{% endif %}
+  </div>
+  <div class="card-body">
+    {% if has_sales or has_stock or has_users %}
+      <p style="font-size:14px;line-height:1.6;color:#A7F3D0">
+        ✓ The file you previewed is ready. Choose <b>which section</b> to import.
+        You can run each section separately, or run "All Sections" to import
+        everything at once.
+      </p>
+      <p style="font-size:12px;color:#FEF3C7;margin:6px 0 14px">
+        💡 Existing data is always kept, sections only ADD, never replace.<br>
+        🔑 Imported users get the password <code style="background:#000;padding:1px 5px;color:#FDE68A">ajose123</code>
+       , give it to them, they log in immediately.
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+
+        <!-- Section 1: PRODUCTS only -->
+        <form method="post" action="{{ url_for('portal_admin.migrate_ajose') }}"
+              onsubmit="return confirm('Import ONLY products / menu items + services?');">
+          <input type="hidden" name="use_previewed" value="yes">
+          <input type="hidden" name="import_section" value="products">
+          <button class="btn btn-info" style="width:100%;padding:14px 10px;text-align:left">
+            <span style="font-size:22px">📦</span><br>
+            <b>1. Products / Menu</b><br>
+            <small style="opacity:.85">
+              {{ r.rows.menu_items.count if r.rows.menu_items.count is number else 0 }} products ·
+              {{ r.rows.treatments.count if r.rows.treatments.count is number else 0 }} services
+            </small>
+          </button>
+        </form>
+
+        <!-- Section 2: SALES + PATIENTS + Rx -->
+        <form method="post" action="{{ url_for('portal_admin.migrate_ajose') }}"
+              onsubmit="return confirm('Import ONLY sales accounts (with patients + prescriptions)?');">
+          <input type="hidden" name="use_previewed" value="yes">
+          <input type="hidden" name="import_section" value="sales">
+          <button class="btn btn-success" style="width:100%;padding:14px 10px;text-align:left">
+            <span style="font-size:22px">💰</span><br>
+            <b>2. All Accounts</b><br>
+            <small style="opacity:.85">
+              {{ r.rows.sales.count if r.rows.sales.count is number else 0 }} sales ·
+              {{ r.rows.patient_records.count if r.rows.patient_records.count is number else 0 }} patients
+            </small>
+          </button>
+        </form>
+
+        <!-- Section 3: USERS only -->
+        <form method="post" action="{{ url_for('portal_admin.migrate_ajose') }}"
+              onsubmit="return confirm('Import ONLY user accounts? Their password will be: ajose123');">
+          <input type="hidden" name="use_previewed" value="yes">
+          <input type="hidden" name="import_section" value="users">
+          <button class="btn btn-warn" style="width:100%;padding:14px 10px;text-align:left">
+            <span style="font-size:22px">👥</span><br>
+            <b>3. Users</b><br>
+            <small style="opacity:.85">
+              {{ r.rows.users.count if r.rows.users.count is number else 0 }} accounts<br>
+              <b>Password: ajose123</b>
+            </small>
+          </button>
+        </form>
+
+      </div>
+
+      <!-- Optional "ALL AT ONCE" button below the 3 sections -->
+      <div style="margin-top:18px;text-align:center">
+        <form method="post" action="{{ url_for('portal_admin.migrate_ajose') }}"
+              style="display:inline-block"
+              onsubmit="return confirm('Import EVERYTHING from this file?\n\n• All products, services, users, sales, patients\n• User password will be: ajose123');">
+          <input type="hidden" name="use_previewed" value="yes">
+          <input type="hidden" name="import_section" value="all">
+          <button class="btn btn-primary" style="padding:10px 24px;font-size:13px">
+            ⚡ Or import ALL sections at once →
+          </button>
+        </form>
+      </div>
+
+      <p style="margin-top:18px;text-align:center">
+        <a href="{{ url_for('portal_admin.backup_restore') }}" class="btn btn-secondary">← Cancel</a>
+      </p>
+
+    {% else %}
+      <p style="font-size:14px;line-height:1.6;color:#FDE68A">
+        This file has
+        {% if has_users %}some users{% else %}no users{% endif %},
+        {% if has_stock %}some products{% else %}no products{% endif %},
+        but <b>no sales records</b>.
+        That means it's either a fresh / new database, or a backup made
+        before any sales were entered.
+      </p>
+      <p style="font-size:13px;color:#FEF3C7;margin-top:10px">
+        💡 <b>Try another file:</b> look in your AJOSE program folder for
+        a <code>.db</code> file that's <b>bigger</b> (often 1–10 MB), or a
+        <code>backups/</code> subfolder with dated files. The file with the
+        most sales will be the largest one. Avoid the smallest files.
+      </p>
+      <div class="form-actions">
+        <a href="{{ url_for('portal_admin.backup_restore') }}" class="btn btn-secondary">
+          ← Back to Backup & Restore
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
