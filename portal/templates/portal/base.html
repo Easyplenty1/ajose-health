@@ -58,6 +58,11 @@
   .offline-saved-card h2{margin:0 0 8px;font-size:20px;color:#15804A}
   .offline-saved-card p{margin:0 0 18px;font-size:15px;color:#333;line-height:1.5}
   body.is-offline .app-header{box-shadow:inset 0 -3px 0 #E7C65A}
+  .conn-dot{display:inline-block;width:13px;height:13px;border-radius:50%;background:#9aa;
+    margin-right:8px;vertical-align:middle;box-shadow:0 0 0 2px rgba(255,255,255,.35);cursor:default;transition:background .3s}
+  .conn-dot.g{background:#2ecc50;box-shadow:0 0 7px #2ecc50}
+  .conn-dot.y{background:#f1c40f;box-shadow:0 0 7px #f1c40f}
+  .conn-dot.r{background:#e74c3c;box-shadow:0 0 7px #e74c3c}
   .offline-connect{background:#15804A;color:#fff;border:0;border-radius:999px;
     font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer;white-space:nowrap}
   .offline-connect:active{transform:scale(.97)}
@@ -97,6 +102,7 @@
     <div class="brand-credit">{{ POWERED_BY }}</div>
   </div>
   <div class="header-right">
+    <span class="conn-dot" id="connDot" title="Checking connection..."></span>
     <button type="button" class="offline-connect" id="offlineConnect" style="display:none">⟳ Connect &amp; send</button>
     <span class="offline-badge" id="offlineBadge" style="display:none"></span>
     <span class="datetime" id="liveClock"></span>
@@ -211,6 +217,32 @@
 <script src="{{ url_for('portal_main.static', filename='js/webauthn.js') }}?v={{ ASSET_V }}"></script>
 <script>window.AJ_ONLINE_URL="{{ ONLINE_URL }}";window.AJ_HUB_URL="{{ HUB_URL }}";</script>
 <script src="{{ url_for('portal_main.static', filename='js/autoswitch.js') }}?v={{ ASSET_V }}"></script>
+<script>
+(function(){
+  var ONLINE=(window.AJ_ONLINE_URL||"").trim(), HUB=(window.AJ_HUB_URL||"").trim();
+  function host(u){try{return new URL(u,location.href).host;}catch(e){return"";}}
+  var onlineHost=host(ONLINE), here=location.host;
+  var isLocal=(here.indexOf("localhost")===0||here.indexOf("127.0.0.1")===0);
+  var dot=document.getElementById("connDot"); if(!dot) return;
+  function set(c,t){ dot.className="conn-dot "+c; dot.title=t; }
+  function ping(cb){ var done=false,img=new Image();
+    var tm=setTimeout(function(){if(!done){done=true;cb(false);}},5000);
+    img.onload=function(){if(!done){done=true;clearTimeout(tm);cb(true);}};
+    img.onerror=function(){if(!done){done=true;clearTimeout(tm);cb(false);}};
+    img.src=location.origin+"/portal/static/img/favicon-16.png?p="+Date.now(); }
+  function tick(){
+    if(onlineHost && here===onlineHost){
+      ping(function(up){ up?set("g","Online: shared with all your devices"):set("r","Disconnected: trying to reconnect..."); });
+    } else if(isLocal){
+      set("r","Offline: this device only");
+    } else {
+      ping(function(up){ up?set("y","Local Wi-Fi hub: shared on this network, no internet"):set("r","Disconnected"); });
+    }
+  }
+  tick(); setInterval(tick,12000);
+  window.addEventListener("online",tick); window.addEventListener("offline",tick);
+})();
+</script>
 {% if current_user.is_authenticated %}
 <script>window.AJOSE_USER = {{ current_user.username|tojson }};</script>
 <script>
