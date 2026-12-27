@@ -199,16 +199,23 @@ def _install_default_logo(app):
     - A logo uploaded in Settings is marked custom and is left untouched here.
     """
     try:
+        import os, sys, shutil
         from portal.utils import get_setting, set_setting
         have = get_setting("logo_filename", "")
         is_custom = get_setting("logo_custom", "") == "1"
         cur_ver = get_setting("logo_src_version", "")
-        # Nothing to do: admin's own logo, or built-in already up to date.
-        if is_custom:
+        updir = app.config["PORTAL_UPLOADS_DIR"]
+        # Is the saved logo file actually present on disk? On cloud hosts
+        # (Render, etc.) the uploads folder is wiped on every restart while the
+        # database keeps the setting, so the file can be gone even though a name
+        # is saved. In that case we must re-install, not skip.
+        have_file = bool(have) and os.path.exists(os.path.join(updir, have))
+        # Admin's own uploaded logo and its file is present: leave it alone.
+        if is_custom and have_file:
             return
-        if have and cur_ver == LOGO_VERSION:
+        # Built-in logo already up to date and its file is present: nothing to do.
+        if (not is_custom) and have and cur_ver == LOGO_VERSION and have_file:
             return
-        import os, sys, shutil
         candidates = []
         if getattr(sys, "_MEIPASS", None):
             candidates.append(os.path.join(sys._MEIPASS, "portal", "static", "img", "ajose_logo.png"))
@@ -216,7 +223,6 @@ def _install_default_logo(app):
         candidates.append(os.path.join(os.path.dirname(__file__), "portal", "static", "img", "ajose_logo.png"))
         src = next((c for c in candidates if os.path.exists(c)), None)
         if src:
-            updir = app.config["PORTAL_UPLOADS_DIR"]
             os.makedirs(updir, exist_ok=True)
             shutil.copy(src, os.path.join(updir, "logo.png"))
             # Drop any stale watermark so it rebuilds from the new logo.
@@ -228,6 +234,9 @@ def _install_default_logo(app):
                 pass
             set_setting("logo_filename", "logo.png")
             set_setting("logo_src_version", LOGO_VERSION)
+            # The uploaded custom file was lost (e.g. cloud restart); we are back
+            # on the built-in logo, so reflect that rather than point at a gone file.
+            set_setting("logo_custom", "")
             db.session.commit()
     except Exception:
         pass
