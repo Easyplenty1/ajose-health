@@ -243,6 +243,16 @@ def cloud_save_file(name, mime, raw_bytes, folder="AJOSE Scans", timeout=60):
         return None
 
 
+def cloud_list_backups(folder="AJOSE Backups", timeout=40):
+    """List backup files in the Drive Backups folder, newest first. Each item:
+    {id, name, mtime}. Returns [] on any failure."""
+    try:
+        j = _cloud_post("listbackups", {"folder": folder}, timeout)
+        return (j.get("files") or []) if j.get("ok") else []
+    except Exception:
+        return []
+
+
 def cloud_get_file(drive_id, timeout=60):
     """Fetch a file from Drive through the cloud script.
     Returns (bytes, mime, name) or None."""

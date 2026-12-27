@@ -2433,8 +2433,19 @@ def backup_restore():
                 Path(bdir).glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)]
         except Exception:
             folder_backups = []
+    # Online: offer restore straight from Google Drive too.
+    drive_backups = []
+    try:
+        uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+        if uri.startswith("postgresql"):
+            from .cloud import cloud_list_backups, cloud_configured
+            if cloud_configured():
+                drive_backups = cloud_list_backups()
+    except Exception:
+        drive_backups = []
     return render_template("portal/admin/backup_restore.html", counts=counts,
-                           backup_dir=bdir, folder_backups=folder_backups)
+                           backup_dir=bdir, folder_backups=folder_backups,
+                           drive_backups=drive_backups)
 
 
 @bp.route("/backup")
@@ -2496,18 +2507,33 @@ def restore():
     from pathlib import Path
     f = request.files.get("backup_file")
     folder_file = (request.form.get("folder_file") or "").strip()
+    drive_id = (request.form.get("drive_id") or "").strip()
     confirm = request.form.get("confirm") == "yes"
-    if not f and not folder_file:
-        flash("Please choose a backup file, or pick one from the folder.", "warning")
+    if not f and not folder_file and not drive_id:
+        flash("Please choose a backup file, or pick one from the folder or Drive.", "warning")
         return redirect(url_for("portal_admin.backup_restore"))
     if not confirm:
         flash("Tick the confirmation box — restore wipes existing data.", "warning")
         return redirect(url_for("portal_admin.backup_restore"))
 
-    # Read & parse — from the uploaded file, or from the device Backups folder.
+    # Read & parse — from the uploaded file, Google Drive, or the device folder.
     try:
         if f:
             raw = f.read().decode("utf-8")
+        elif drive_id:
+            from .cloud import cloud_get_file, cloud_list_backups
+            rid = drive_id
+            if rid == "__latest__":
+                files = cloud_list_backups()
+                if not files:
+                    flash("No backups found in Google Drive yet.", "warning")
+                    return redirect(url_for("portal_admin.backup_restore"))
+                rid = files[0].get("id")
+            got = cloud_get_file(rid)
+            if not got:
+                flash("Could not fetch that backup from Google Drive.", "danger")
+                return redirect(url_for("portal_admin.backup_restore"))
+            raw = got[0].decode("utf-8")
         else:
             bdir = current_app.config.get("PORTAL_BACKUP_DIR")
             if not bdir or not Path(bdir).exists():
