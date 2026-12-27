@@ -335,6 +335,25 @@ def _ensure_columns(app):
         except Exception as e:
             db.session.rollback()
             print("pg column check note:", e)
+        # Older cloud tables created these as short VARCHAR columns, but the app
+        # now treats them as free text. A restore can carry longer legacy values
+        # (e.g. imported notes), so widen them to TEXT. Safe/idempotent to re-run.
+        pg_widen = [
+            ("stock", "notes", "TEXT"),
+            ("stock", "name", "VARCHAR(255)"),
+            ("stock", "category", "VARCHAR(120)"),
+            ("patients", "notes", "TEXT"),
+            ("visits", "notes", "TEXT"),
+            ("prescription_items", "dosage", "VARCHAR(255)"),
+        ]
+        for table, col, coltype in pg_widen:
+            try:
+                db.session.execute(_text(
+                    f'ALTER TABLE {table} ALTER COLUMN {col} TYPE {coltype}'))
+                db.session.commit()
+            except Exception as e:
+                db.session.rollback()
+                print(f"pg widen note ({table}.{col}):", e)
         return
     if not uri.startswith("sqlite"):
         return
