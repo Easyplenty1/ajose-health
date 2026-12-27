@@ -311,11 +311,11 @@ self.addEventListener('activate', function(e){
         except Exception:
             asset_v=0
         logo_fn=get_setting("logo_filename","") or ""
-        logo_url=(url_for("portal_main.uploaded_file",filename=logo_fn)+f"?v={logo_fn}") if logo_fn else ""
-        # Build / reuse a transparent-background copy for the page watermark,
-        # so a logo on a solid (black/white) square does not show as a grey box.
-        wm_url=logo_url
-        if logo_fn:
+        is_custom=(get_setting("logo_custom","")=="1")
+        if is_custom and logo_fn:
+            # The admin's own uploaded logo lives in the uploads folder.
+            logo_url=url_for("portal_main.uploaded_file",filename=logo_fn)+f"?v={logo_fn}"
+            wm_url=logo_url
             try:
                 from pathlib import Path as _P
                 up=_P(c["PORTAL_UPLOADS_DIR"]); src=up/logo_fn; wm=up/"logo_watermark.png"
@@ -325,6 +325,20 @@ self.addEventListener('activate', function(e){
                 if wm.exists():
                     wm_url=url_for("portal_main.uploaded_file",filename="logo_watermark.png")+f"?v={int(wm.stat().st_mtime)}"
             except Exception:
+                wm_url=logo_url
+        else:
+            # Built-in AJOSE logo and its ready-made watermark, served from the
+            # app's static files. These are always present, so the login logo and
+            # the page watermark show everywhere, including online where the
+            # uploads folder is wiped on restart.
+            _imgdir=os.path.join(os.path.dirname(__file__),"static","img")
+            def _sv(nm):
+                p=os.path.join(_imgdir,nm)
+                return int(os.path.getmtime(p)) if os.path.exists(p) else 0
+            logo_url=url_for("portal_main.static",filename="img/ajose_logo.png")+f"?v={_sv('ajose_logo.png')}"
+            if os.path.exists(os.path.join(_imgdir,"ajose_logo_watermark.png")):
+                wm_url=url_for("portal_main.static",filename="img/ajose_logo_watermark.png")+f"?v={_sv('ajose_logo_watermark.png')}"
+            else:
                 wm_url=logo_url
         return dict(
             APP_NAME=c["PORTAL_APP_NAME"],
