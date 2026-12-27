@@ -23,6 +23,38 @@ class Customer(db.Model, UserMixin):
     email = db.Column(db.String(120), unique=True)
 
 
+def _setup_device_folder(app):
+    """On the PC (local, not the cloud database), keep scans and backups in a
+    folder the user can see and sync: Documents\\AJOSE Health, with Scans and
+    Backups inside. Created on first run. Existing scans are copied across once.
+    Online (Postgres) has no such folder and uses Google Drive instead."""
+    try:
+        if str(app.config.get("SQLALCHEMY_DATABASE_URI", "")).startswith("postgresql"):
+            return
+        from pathlib import Path
+        import shutil
+        home = Path.home()
+        docs = home / "Documents"
+        base = (docs if docs.exists() else home) / "AJOSE Health"
+        scans = base / "Scans"
+        backups = base / "Backups"
+        scans.mkdir(parents=True, exist_ok=True)
+        backups.mkdir(parents=True, exist_ok=True)
+        # Move existing scans from the old app folder into the new one, once.
+        old = app.config.get("PORTAL_TESTS_DIR")
+        if old and Path(old).resolve() != scans.resolve() and Path(old).exists():
+            for f in Path(old).iterdir():
+                try:
+                    if f.is_file() and not (scans / f.name).exists():
+                        shutil.copy2(f, scans / f.name)
+                except Exception:
+                    pass
+        app.config["PORTAL_TESTS_DIR"] = str(scans)
+        app.config["PORTAL_BACKUP_DIR"] = str(backups)
+    except Exception as e:
+        print("device folder note:", e)
+
+
 def create_app():
     # Writable data folder. When the app is installed (e.g. Program Files), the
     # app folder is read-only, so the DB, uploads and reports must live elsewhere.
@@ -73,6 +105,7 @@ def create_app():
 
     from portal import register_portal, load_portal_user
     register_portal(app, db, login_manager, url_prefix="/portal")
+    _setup_device_folder(app)
 
     @login_manager.user_loader
     def load_user(uid):

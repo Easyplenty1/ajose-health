@@ -2402,6 +2402,11 @@ def _row_to_dict(row):
     out = {}
     for col in row.__table__.columns:
         v = getattr(row, col.name)
+        # Never put file bytes in the JSON backup. The actual files (scans) are
+        # kept and backed up separately in the folder / Drive, so the backup
+        # stays small and holds only records.
+        if isinstance(v, (bytes, bytearray, memoryview)):
+            continue
         if isinstance(v, (datetime, date)):
             v = v.isoformat()
         out[col.name] = v
@@ -2417,7 +2422,19 @@ def backup_restore():
         counts[m.__tablename__] = (
             db.session.query(func.count(m.__mapper__.primary_key[0])).scalar() or 0
         )
-    return render_template("portal/admin/backup_restore.html", counts=counts)
+    # Backups sitting in the device folder (newest first), so the admin can
+    # restore straight from the folder without choosing a file from disk.
+    bdir = current_app.config.get("PORTAL_BACKUP_DIR")
+    folder_backups = []
+    if bdir:
+        try:
+            from pathlib import Path
+            folder_backups = [p.name for p in sorted(
+                Path(bdir).glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)]
+        except Exception:
+            folder_backups = []
+    return render_template("portal/admin/backup_restore.html", counts=counts,
+                           backup_dir=bdir, folder_backups=folder_backups)
 
 
 @bp.route("/backup")
@@ -2438,6 +2455,16 @@ def backup():
 
     body = json.dumps(payload, indent=2, default=str)
     fname = f"easyplenty_backup_{date.today().isoformat()}_{datetime.now().strftime('%H%M')}.json"
+    # Always keep a copy in the device Backups folder (the folder the clinic
+    # syncs to Drive). Silent and best-effort, never blocks the download.
+    try:
+        bdir = current_app.config.get("PORTAL_BACKUP_DIR")
+        if bdir:
+            from pathlib import Path
+            Path(bdir).mkdir(parents=True, exist_ok=True)
+            (Path(bdir) / fname).write_text(body, encoding="utf-8")
+    except Exception:
+        pass
     audit("BACKUP_DOWNLOAD", f"size={len(body)}")
     resp = make_response(body)
     resp.headers["Content-Type"] = "application/json; charset=utf-8"
@@ -2456,18 +2483,40 @@ def restore():
     on Postgres so future inserts don't collide with restored IDs.
     """
     from sqlalchemy import text
+    from pathlib import Path
     f = request.files.get("backup_file")
+    folder_file = (request.form.get("folder_file") or "").strip()
     confirm = request.form.get("confirm") == "yes"
-    if not f:
-        flash("Please choose a backup file.", "warning")
+    if not f and not folder_file:
+        flash("Please choose a backup file, or pick one from the folder.", "warning")
         return redirect(url_for("portal_admin.backup_restore"))
     if not confirm:
         flash("Tick the confirmation box — restore wipes existing data.", "warning")
         return redirect(url_for("portal_admin.backup_restore"))
 
-    # Read & parse
+    # Read & parse — from the uploaded file, or from the device Backups folder.
     try:
-        raw = f.read().decode("utf-8")
+        if f:
+            raw = f.read().decode("utf-8")
+        else:
+            bdir = current_app.config.get("PORTAL_BACKUP_DIR")
+            if not bdir or not Path(bdir).exists():
+                flash("No Backups folder is set on this device.", "danger")
+                return redirect(url_for("portal_admin.backup_restore"))
+            files = sorted(Path(bdir).glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if not files:
+                flash("No backup files found in the folder yet.", "warning")
+                return redirect(url_for("portal_admin.backup_restore"))
+            if folder_file == "__latest__":
+                target = files[0]
+            else:
+                # Only allow a plain file name inside the folder (no paths).
+                name = Path(folder_file).name
+                target = Path(bdir) / name
+                if not target.exists():
+                    flash("That backup file is no longer in the folder.", "danger")
+                    return redirect(url_for("portal_admin.backup_restore"))
+            raw = target.read_text(encoding="utf-8")
         data = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         flash(f"Invalid backup file: {e}", "danger")
