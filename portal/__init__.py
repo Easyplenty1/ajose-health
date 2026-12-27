@@ -443,6 +443,39 @@ self.addEventListener('activate', function(e){
                  # time setup, so a fresh or reset admin can restore right away
                  "portal_admin.backup_restore", "portal_admin.restore",
                  "portal_admin.backup"}
+    _auto_backup_state = {"running": False}
+
+    @app.before_request
+    def _daily_auto_backup_gate():
+        # Once a day, the first authenticated staff request starts an automatic
+        # backup (to the folder, and to Drive online). It runs in the background
+        # so the staff member never waits, and the per-day guard keeps it to one
+        # run a day.
+        try:
+            from flask_login import current_user
+            if not (current_user.is_authenticated and _is_staff(current_user)):
+                return
+            if _auto_backup_state["running"]:
+                return
+            from .admin import _auto_backup_due, maybe_auto_backup
+            if not _auto_backup_due():
+                return
+            _auto_backup_state["running"] = True
+            import threading
+
+            def _run():
+                try:
+                    with app.app_context():
+                        maybe_auto_backup()
+                except Exception:
+                    pass
+                finally:
+                    _auto_backup_state["running"] = False
+
+            threading.Thread(target=_run, daemon=True).start()
+        except Exception:
+            _auto_backup_state["running"] = False
+
     @app.before_request
     def _force_setup_gate():
         ep = _rq2.endpoint or ""

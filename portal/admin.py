@@ -2413,6 +2413,66 @@ def _row_to_dict(row):
     return out
 
 
+def build_backup_payload(by="auto"):
+    """The full backup object (records only; file bytes excluded)."""
+    payload = {"_meta": {"format": "easyplenty-pos-backup", "version": 1,
+                         "created_at": datetime.utcnow().isoformat(), "by": by}}
+    for m in BACKUP_TABLES:
+        payload[m.__tablename__] = [_row_to_dict(r) for r in m.query.all()]
+    return payload
+
+
+def _write_backup_copies(body, fname):
+    """Save a backup to the device Backups folder and, online, to Google Drive."""
+    try:
+        bdir = current_app.config.get("PORTAL_BACKUP_DIR")
+        if bdir:
+            from pathlib import Path
+            Path(bdir).mkdir(parents=True, exist_ok=True)
+            (Path(bdir) / fname).write_text(body, encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+        if uri.startswith("postgresql"):
+            from .cloud import cloud_save_file, cloud_configured
+            if cloud_configured():
+                cloud_save_file(fname, "application/json", body.encode("utf-8"),
+                                folder="AJOSE Backups")
+    except Exception:
+        pass
+
+
+def _auto_backup_due():
+    """Cheap check: is today's automatic backup still pending?"""
+    try:
+        from .utils import get_setting
+        from datetime import date as _date
+        return get_setting("auto_backup_date", "") != _date.today().isoformat()
+    except Exception:
+        return False
+
+
+def maybe_auto_backup():
+    """Once a day, with no one tapping anything, save a backup to the folder and
+    (online) to Drive. Guarded by a per-day setting so it runs only once a day."""
+    try:
+        from .utils import get_setting, set_setting
+        today = date.today().isoformat()
+        if get_setting("auto_backup_date", "") == today:
+            return
+        body = json.dumps(build_backup_payload(by="auto-daily"), indent=2, default=str)
+        fname = f"easyplenty_backup_{today}_{datetime.now().strftime('%H%M')}.json"
+        _write_backup_copies(body, fname)
+        set_setting("auto_backup_date", today)
+        db.session.commit()
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+
 @bp.route("/backup-restore")
 @login_required
 @role_required("admin")

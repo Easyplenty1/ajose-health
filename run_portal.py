@@ -116,10 +116,139 @@ def create_app():
     with app.app_context():
         db.create_all()
         _ensure_columns(app)
+        _auto_restore_if_empty(app)   # before seeding admin, so an empty clinic loads its latest backup
         _ensure_admin(app)
         _install_default_logo(app)
         _backfill_test_prices(app)
     return app
+
+
+def _auto_restore_if_empty(app):
+    """On a brand-new or empty clinic, load the latest backup once (from the
+    device Backups folder, or from Google Drive online) so the device is ready
+    straight away. It NEVER runs when there is already data, so it can never
+    overwrite real records. Runs before the admin is seeded, so the backup's own
+    users load cleanly."""
+    try:
+        if str(os.environ.get("PORTAL_AUTO_RESTORE", "1")).lower() in ("0", "false", "no"):
+            return
+        from portal.models import Patient, Sale
+        from portal.utils import get_setting, set_setting
+        if get_setting("auto_restore_done", "") == "1":
+            return
+        if (Patient.query.count() or 0) > 0 or (Sale.query.count() or 0) > 0:
+            set_setting("auto_restore_done", "1"); db.session.commit(); return
+        data = _find_latest_backup(app)
+        if not data:
+            return   # nothing to restore yet; leave the flag unset so it tries again later
+        n = _load_backup_into_empty_db(app, data)
+        set_setting("auto_restore_done", "1"); db.session.commit()
+        print(f"auto-restore: loaded latest backup into the empty clinic ({n} tables).")
+    except Exception as e:
+        try: db.session.rollback()
+        except Exception: pass
+        print("auto-restore note:", e)
+
+
+def _find_latest_backup(app):
+    """The newest backup as a dict: from Google Drive when online, else from the
+    device Backups folder."""
+    import json
+    uri = str(app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+    if uri.startswith("postgresql"):
+        try:
+            from portal.cloud import cloud_list_backups, cloud_get_file, cloud_configured
+            if cloud_configured():
+                files = cloud_list_backups()
+                if files:
+                    got = cloud_get_file(files[0].get("id"))
+                    if got:
+                        return json.loads(got[0].decode("utf-8"))
+        except Exception:
+            pass
+        return None
+    try:
+        from pathlib import Path
+        bdir = app.config.get("PORTAL_BACKUP_DIR")
+        if bdir and Path(bdir).exists():
+            fs = sorted(Path(bdir).glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if fs:
+                return json.loads(fs[0].read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return None
+
+
+def _load_backup_into_empty_db(app, data):
+    """Insert a backup's records into an empty database (no wipe needed). FK
+    checks are relaxed so any table order is fine; sequences are reset on
+    Postgres so later inserts don't collide."""
+    from datetime import datetime as _dt, date as _d
+    from portal.admin import BACKUP_TABLES
+    from sqlalchemy import text as _text
+    if (data.get("_meta") or {}).get("format") != "easyplenty-pos-backup":
+        return 0
+    ALIASES = {"staff_users": "users"}
+    backend = db.engine.url.get_backend_name()
+    is_sqlite = backend == "sqlite"
+    is_pg = backend in ("postgresql", "postgres")
+    loaded = 0
+    with db.engine.begin() as conn:
+        if is_sqlite:
+            conn.exec_driver_sql("PRAGMA foreign_keys = OFF")
+        elif is_pg:
+            conn.exec_driver_sql("SET CONSTRAINTS ALL DEFERRED")
+        for m in BACKUP_TABLES:
+            rows = data.get(m.__tablename__)
+            if rows is None and m.__tablename__ in ALIASES:
+                rows = data.get(ALIASES[m.__tablename__])
+            if not rows:
+                continue
+            valid = {c.name for c in m.__table__.columns}
+            types = {}
+            for c in m.__table__.columns:
+                try: types[c.name] = c.type.python_type
+                except Exception: types[c.name] = None
+            cleaned = []
+            for row in rows:
+                clean = {}
+                for k, v in row.items():
+                    if k not in valid:
+                        continue
+                    if v is None:
+                        clean[k] = None; continue
+                    py = types.get(k)
+                    try:
+                        if py is _dt and isinstance(v, str): clean[k] = _dt.fromisoformat(v)
+                        elif py is _d and isinstance(v, str): clean[k] = _d.fromisoformat(v)
+                        elif py is bool: clean[k] = bool(v)
+                        elif py is int: clean[k] = int(v) if v != "" else 0
+                        elif py is float: clean[k] = float(v) if v != "" else 0.0
+                        else: clean[k] = v
+                    except (ValueError, TypeError):
+                        clean[k] = v
+                cleaned.append(clean)
+            if cleaned:
+                cols = sorted(set().union(*[set(r.keys()) for r in cleaned]))
+                collist = ", ".join(f'"{c}"' for c in cols)
+                ph = ", ".join(f":{c}" for c in cols)
+                for c in cleaned:
+                    for col in cols:
+                        if col not in c:
+                            c[col] = None
+                conn.execute(_text(f'INSERT INTO "{m.__tablename__}" ({collist}) VALUES ({ph})'), cleaned)
+                loaded += 1
+        if is_pg:
+            for m in BACKUP_TABLES:
+                pk = m.__mapper__.primary_key[0].name
+                if pk == "key":
+                    continue
+                conn.exec_driver_sql(
+                    f'SELECT setval(pg_get_serial_sequence(\'"{m.__tablename__}"\', \'{pk}\'), '
+                    f'COALESCE((SELECT MAX("{pk}") FROM "{m.__tablename__}"), 1), true)')
+        if is_sqlite:
+            conn.exec_driver_sql("PRAGMA foreign_keys = ON")
+    return loaded
 
 
 def _ensure_admin(app):
