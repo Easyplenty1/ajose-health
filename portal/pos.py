@@ -147,7 +147,21 @@ def rx_checkout(rid):
     for i in rx.items:
         s = db.session.get(Stock, i.stock_id) if i.stock_id else None
         avail = f"{(s.bottle_qty or 0)} btl / {(s.piece_qty or 0)} pcs" if s else "—"
-        items.append({"it": i, "subtotal": (i.qty or 0) * (i.unit_price or 0), "avail": avail})
+        # Prices for each unit so the cashier can switch unit and see the right
+        # figure. Falls back to the prescribed price when there is no stock row.
+        bottle_price = float(s.unit_price or 0) if s else float(i.unit_price or 0)
+        piece_price = float(s.piece_price or 0) if s else float(i.unit_price or 0)
+        items.append({
+            "it": i,
+            "subtotal": (i.qty or 0) * (i.unit_price or 0),
+            "avail": avail,
+            "bottle_price": bottle_price,
+            "piece_price": piece_price,
+            "splittable": bool(s.splittable) if s else False,
+            "bottle_qty": (s.bottle_qty or 0) if s else 0,
+            "piece_qty": (s.piece_qty or 0) if s else 0,
+            "pcs": max(int(s.pcs_per_bottle or 1), 1) if s else 1,
+        })
     total = sum(x["subtotal"] for x in items)
     return render_template("portal/pos/rx_checkout.html",
                            rx=rx, patient=patient, doctor=doc, items=items, total=total)
@@ -166,22 +180,50 @@ def rx_pay(rid):
         return redirect(url_for("portal_pos.rx_pending"))
     payment = (request.form.get("payment_method") or "CASH").upper()
 
-    # Stock check first (do not sell more than is available)
+    # Read the cashier's adjustments (qty and unit per line). They may lower or
+    # raise a quantity, switch Bottle/Piece, or set 0 to leave a drug out.
+    adj = {}
     for i in rx.items:
         s = db.session.get(Stock, i.stock_id) if i.stock_id else None
-        if not s:
+        raw_q = request.form.get(f"qty_{i.id}")
+        try:
+            qty = int(raw_q)
+        except (TypeError, ValueError):
+            qty = i.qty or 0
+        if qty < 0:
+            qty = 0
+        unit = (request.form.get(f"unit_{i.id}") or i.unit or "BOTTLE").upper()
+        if unit not in ("BOTTLE", "PIECE"):
+            unit = "BOTTLE"
+        if unit == "PIECE" and s and not s.splittable:   # cannot split this drug
+            unit = "BOTTLE"
+        if s:
+            price = float(s.piece_price or 0) if unit == "PIECE" else float(s.unit_price or 0)
+        else:
+            price = float(i.unit_price or 0)
+        adj[i.id] = {"qty": qty, "unit": unit, "price": price, "s": s}
+
+    # Stock check (only lines actually being sold)
+    for i in rx.items:
+        a = adj[i.id]; s = a["s"]
+        if a["qty"] <= 0 or not s:
             continue
         pcs = max(int(s.pcs_per_bottle or 1), 1)
-        if i.unit == "PIECE":
+        if a["unit"] == "PIECE":
             obtainable = (s.piece_qty or 0) + (s.bottle_qty or 0) * pcs
-            if (i.qty or 0) > obtainable:
+            if a["qty"] > obtainable:
                 flash(f"Not enough stock for {s.name}.", "danger")
                 return redirect(url_for("portal_pos.rx_checkout", rid=rid))
-        elif (i.qty or 0) > (s.bottle_qty or 0):
+        elif a["qty"] > (s.bottle_qty or 0):
             flash(f"Not enough bottles for {s.name}.", "danger")
             return redirect(url_for("portal_pos.rx_checkout", rid=rid))
 
-    total = sum((i.qty or 0) * (i.unit_price or 0) for i in rx.items)
+    sell = [i for i in rx.items if adj[i.id]["qty"] > 0]
+    if not sell:
+        flash("Nothing to sell: every quantity is 0.", "warning")
+        return redirect(url_for("portal_pos.rx_checkout", rid=rid))
+
+    total = sum(adj[i.id]["qty"] * adj[i.id]["price"] for i in sell)
     receipt_no = gen_receipt_no()
     sale = Sale(visit_id=rx.visit_id, cashier_id=current_user.id, total=total,
                 payment_method=payment, receipt_no=receipt_no)
@@ -194,27 +236,34 @@ def rx_pay(rid):
     db.session.add(sale)
     db.session.flush()
 
-    for i in rx.items:
-        s = db.session.get(Stock, i.stock_id) if i.stock_id else None
+    for i in sell:
+        a = adj[i.id]; s = a["s"]; qty = a["qty"]; unit = a["unit"]; price = a["price"]
         pcs = max(int(s.pcs_per_bottle or 1), 1) if s else 1
         name = i.drug_name + (f" ({i.dosage})" if i.dosage else "")
         if s:
-            cost = (float(s.cost_price or 0) / pcs) if i.unit == "PIECE" else float(s.cost_price or 0)
+            cost = (float(s.cost_price or 0) / pcs) if unit == "PIECE" else float(s.cost_price or 0)
         else:
             cost = 0.0
         db.session.add(SaleItem(
             sale_id=sale.id, item_type="STOCK", item_id=(s.id if s else 0),
-            kind=("PIECE" if i.unit == "PIECE" else "BOTTLE"),
-            name=name, qty=i.qty, unit_price=i.unit_price,
-            cost_price=cost, subtotal=(i.qty or 0) * (i.unit_price or 0)))
+            kind=unit, name=name, qty=qty, unit_price=price,
+            cost_price=cost, subtotal=qty * price))
         if s:
-            if i.unit == "PIECE":
-                while (s.piece_qty or 0) < i.qty and (s.bottle_qty or 0) > 0:
+            if unit == "PIECE":
+                while (s.piece_qty or 0) < qty and (s.bottle_qty or 0) > 0:
                     s.bottle_qty -= 1
                     s.piece_qty = (s.piece_qty or 0) + pcs
-                s.piece_qty -= i.qty
+                s.piece_qty -= qty
             else:
-                s.bottle_qty -= i.qty
+                s.bottle_qty -= qty
+
+    # Record what was actually dispensed on every line (including the 0 ones),
+    # so the doctor and admin can see where the prescription was adjusted.
+    for i in rx.items:
+        a = adj[i.id]
+        i.dispensed_qty = a["qty"]
+        i.dispensed_unit = a["unit"]
+        i.dispensed_unit_price = a["price"]
 
     rx.status = "PAID"
     rx.sale_id = sale.id
@@ -503,7 +552,21 @@ def receipt(sid):
         audit("RECEIPT_REPRINT",
               f"receipt={sale.receipt_no} sale_id={sale.id} role={current_user.role}",
               user_id=current_user.id)
-    return render_template("portal/pos/receipt.html", sale=sale,
+    # If this sale came from a prescription the cashier adjusted, list the
+    # changes so the doctor/admin can see prescribed vs dispensed.
+    rx_changes = []
+    rx = Prescription.query.filter_by(sale_id=sale.id).first()
+    if rx:
+        for i in rx.items:
+            dq = i.dispensed_qty if i.dispensed_qty is not None else i.qty
+            du = (i.dispensed_unit or i.unit or "BOTTLE")
+            if dq != (i.qty or 0) or du != (i.unit or "BOTTLE"):
+                rx_changes.append({
+                    "name": i.drug_name,
+                    "from": f"{i.qty or 0} {'piece(s)' if i.unit=='PIECE' else 'bottle(s)'}",
+                    "to": f"{dq} {'piece(s)' if du=='PIECE' else 'bottle(s)'}",
+                })
+    return render_template("portal/pos/receipt.html", sale=sale, rx_changes=rx_changes,
                            now=datetime.utcnow(), current_time=datetime.utcnow())
 
 

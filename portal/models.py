@@ -217,10 +217,15 @@ class PrescriptionItem(db.Model):
     stock_id        = db.Column(db.Integer, db.ForeignKey("stock.id"))
     drug_name       = db.Column(db.String(120), nullable=False)   # snapshot
     body_system     = db.Column(db.String(160))
-    unit            = db.Column(db.String(10), default="BOTTLE")  # BOTTLE / PIECE
-    qty             = db.Column(db.Integer, default=1, nullable=False)
-    unit_price      = db.Column(db.Float, default=0.0, nullable=False)
+    unit            = db.Column(db.String(10), default="BOTTLE")  # BOTTLE / PIECE  (prescribed)
+    qty             = db.Column(db.Integer, default=1, nullable=False)              # prescribed qty
+    unit_price      = db.Column(db.Float, default=0.0, nullable=False)              # prescribed price
     dosage          = db.Column(db.String(160))
+    # What the cashier actually dispensed at payment (kept so doctor/admin can
+    # see when a prescription was adjusted). None until the sale is taken.
+    dispensed_qty        = db.Column(db.Integer)
+    dispensed_unit       = db.Column(db.String(10))
+    dispensed_unit_price = db.Column(db.Float)
 
 
 # ─────────────────────────────────────────────────────────────────────

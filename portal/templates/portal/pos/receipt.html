@@ -542,6 +542,16 @@
     {% endif %}
   </div>
 
+  {% if rx_changes %}
+  <!-- PRESCRIPTION ADJUSTMENT: cashier changed qty/unit from what was prescribed -->
+  <div style="border:1px dashed #000;padding:6px 8px;margin:8px 0;font-size:12px">
+    <b>Adjusted from prescription:</b>
+    {% for ch in rx_changes %}
+      <div>{{ ch.name }}: {{ ch['from'] }} → {{ ch['to'] }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <!-- QR CODE: contains clinic vCard. Scan with any phone camera to
        see clinic name + address + phone, with option to save as contact. -->
   <div class="rcpt-qr">

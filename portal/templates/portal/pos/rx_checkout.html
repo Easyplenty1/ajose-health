@@ -7,6 +7,11 @@
   {% if rx.diagnosis %} · {{ rx.diagnosis }}{% endif %}
 </p>
 
+<p style="font-size:12px;color:#5E6E63;margin:-6px 0 10px">
+  Tip: the cashier can change the <b>Qty</b> or the <b>Unit</b> below if needed. The price and total update automatically.
+</p>
+
+<form method="post" action="{{ url_for('portal_pos.rx_pay', rid=rx.id) }}" id="rxForm">
 <table>
   <thead><tr>
     <th>Drug</th><th>Body system</th><th>Unit</th><th class="text-center">Qty</th>
@@ -14,25 +19,42 @@
   </tr></thead>
   <tbody>
   {% for x in items %}
-    <tr>
-      <td><b>{{ x.it.drug_name }}</b>{% if x.it.dosage %}<div style="font-size:11px;color:#5E6E63">{{ x.it.dosage }}</div>{% endif %}</td>
+    <tr data-row
+        data-id="{{ x.it.id }}"
+        data-bprice="{{ x.bottle_price }}"
+        data-pprice="{{ x.piece_price }}"
+        data-split="{{ 1 if x.splittable else 0 }}"
+        data-bqty="{{ x.bottle_qty }}"
+        data-pqty="{{ x.piece_qty }}"
+        data-pcs="{{ x.pcs }}">
+      <td><b>{{ x.it.drug_name }}</b>{% if x.it.dosage %}<div style="font-size:11px;color:#5E6E63">{{ x.it.dosage }}</div>{% endif %}
+          <div style="font-size:11px;color:#8A9A90">prescribed: {{ x.it.qty }} {{ 'piece(s)' if x.it.unit=='PIECE' else 'bottle(s)' }}</div></td>
       <td>{{ x.it.body_system or '—' }}</td>
-      <td>{{ 'Piece' if x.it.unit=='PIECE' else 'Bottle' }}</td>
-      <td class="text-center">{{ x.it.qty }}</td>
-      <td class="text-right">₦{{ '{:,.0f}'.format(x.it.unit_price or 0) }}</td>
-      <td class="text-right">₦{{ '{:,.0f}'.format(x.subtotal) }}</td>
-      <td style="font-size:12px;color:#5E6E63">{{ x.avail }}</td>
+      <td>
+        <select name="unit_{{ x.it.id }}" data-unit
+                style="padding:6px;border:1.5px solid #CBD9CF;border-radius:7px;font-size:13px">
+          <option value="BOTTLE" {{ 'selected' if x.it.unit!='PIECE' else '' }}>Bottle</option>
+          <option value="PIECE" {{ 'selected' if x.it.unit=='PIECE' else '' }} {{ 'disabled' if not x.splittable else '' }}>Piece</option>
+        </select>
+      </td>
+      <td class="text-center">
+        <input type="number" name="qty_{{ x.it.id }}" data-qty min="0" step="1"
+               value="{{ x.it.qty }}"
+               style="width:68px;padding:6px;border:1.5px solid #CBD9CF;border-radius:7px;font-size:14px;text-align:center;color:#17271D">
+      </td>
+      <td class="text-right" data-price>₦{{ '{:,.0f}'.format(x.it.unit_price or 0) }}</td>
+      <td class="text-right" data-sub>₦{{ '{:,.0f}'.format(x.subtotal) }}</td>
+      <td style="font-size:12px;color:#5E6E63" data-avail>{{ x.avail }}</td>
     </tr>
   {% endfor %}
   </tbody>
   <tfoot>
     <tr><td colspan="5" class="text-right"><b>TOTAL</b></td>
-        <td class="text-right"><b style="color:#15804A">₦{{ '{:,.0f}'.format(total) }}</b></td><td></td></tr>
+        <td class="text-right"><b style="color:#15804A" id="rxTotal">₦{{ '{:,.0f}'.format(total) }}</b></td><td></td></tr>
   </tfoot>
 </table>
 
-<form method="post" action="{{ url_for('portal_pos.rx_pay', rid=rx.id) }}"
-      style="display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap">
+<div style="display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap">
   <label style="font-weight:700">Payment:</label>
   <select name="payment_method" style="padding:9px;border:1.5px solid #CBD9CF;border-radius:8px;font-size:14px">
     <option value="CASH">CASH</option>
@@ -41,6 +63,40 @@
   </select>
   <button type="submit" class="btn btn-success">✅ Take payment &amp; print receipt</button>
   <a class="btn btn-secondary" href="{{ url_for('portal_pos.rx_pending') }}">← Back</a>
+</div>
 </form>
-<p style="font-size:12px;color:#8A9A90;margin-top:12px">On payment: the receipt prints, stock reduces for each drug, and it counts in Earnings.</p>
+<p style="font-size:12px;color:#8A9A90;margin-top:12px">On payment: the receipt prints, stock reduces for each drug, it counts in Earnings, and the change from the prescription is recorded. Set a Qty to 0 to leave a drug out.</p>
+
+<script>
+(function(){
+  function naira(n){ return "₦" + Math.round(n).toLocaleString(); }
+  function recalc(){
+    var total = 0;
+    document.querySelectorAll("tr[data-row]").forEach(function(tr){
+      var unit = tr.querySelector("[data-unit]").value;
+      var qty  = parseInt(tr.querySelector("[data-qty]").value || "0", 10);
+      if (isNaN(qty) || qty < 0) qty = 0;
+      var bprice = parseFloat(tr.dataset.bprice || "0");
+      var pprice = parseFloat(tr.dataset.pprice || "0");
+      var price  = (unit === "PIECE") ? pprice : bprice;
+      var sub = qty * price;
+      total += sub;
+      tr.querySelector("[data-price]").textContent = naira(price);
+      tr.querySelector("[data-sub]").textContent   = naira(sub);
+      // stock warning
+      var bqty = parseInt(tr.dataset.bqty||"0",10), pqty = parseInt(tr.dataset.pqty||"0",10), pcs = parseInt(tr.dataset.pcs||"1",10);
+      var av = tr.querySelector("[data-avail]");
+      var obtainable = (unit === "PIECE") ? (pqty + bqty*pcs) : bqty;
+      if (qty > obtainable){ av.style.color = "#b00020"; av.textContent = bqty+" btl / "+pqty+" pcs  (not enough!)"; }
+      else { av.style.color = "#5E6E63"; av.textContent = bqty+" btl / "+pqty+" pcs"; }
+    });
+    document.getElementById("rxTotal").textContent = naira(total);
+  }
+  document.querySelectorAll("[data-qty],[data-unit]").forEach(function(el){
+    el.addEventListener("input", recalc);
+    el.addEventListener("change", recalc);
+  });
+  recalc();
+})();
+</script>
 {% endblock %}

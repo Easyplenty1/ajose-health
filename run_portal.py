@@ -151,7 +151,27 @@ def _ensure_columns(app):
     Safe to run every start: only adds a column if it is missing. This uses
     SQLite's PRAGMA, so it is skipped on a cloud database (Postgres), where
     db.create_all() already creates every column on a fresh database."""
-    if not str(app.config.get("SQLALCHEMY_DATABASE_URI", "")).startswith("sqlite"):
+    uri = str(app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+    # Postgres (cloud) path: db.create_all() builds new tables but never alters
+    # existing ones, so columns added after the first deploy must be added here.
+    # ADD COLUMN IF NOT EXISTS is idempotent, so this is safe on every start.
+    if uri.startswith("postgresql"):
+        from sqlalchemy import text as _text
+        pg_cols = [
+            ("prescription_items", "dispensed_qty", "INTEGER"),
+            ("prescription_items", "dispensed_unit", "VARCHAR(10)"),
+            ("prescription_items", "dispensed_unit_price", "DOUBLE PRECISION"),
+        ]
+        try:
+            for table, col, coltype in pg_cols:
+                db.session.execute(_text(
+                    f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {coltype}'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print("pg column check note:", e)
+        return
+    if not uri.startswith("sqlite"):
         return
     from sqlalchemy import text as _text
     wanted = [("test_records", "measurements_json", "TEXT"),
@@ -169,7 +189,10 @@ def _ensure_columns(app):
               ("staff_users", "updated_at", "DATETIME"),
               ("prescriptions", "status", "VARCHAR(20) DEFAULT 'DRAFT'"),
               ("prescriptions", "sale_id", "INTEGER"),
-              ("prescriptions", "paid_at", "DATETIME")]
+              ("prescriptions", "paid_at", "DATETIME"),
+              ("prescription_items", "dispensed_qty", "INTEGER"),
+              ("prescription_items", "dispensed_unit", "VARCHAR(10)"),
+              ("prescription_items", "dispensed_unit_price", "FLOAT")]
     try:
         for table, col, coltype in wanted:
             rows = db.session.execute(_text(f"PRAGMA table_info({table})")).fetchall()
