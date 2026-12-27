@@ -314,6 +314,13 @@ self.addEventListener('activate', function(e){
     blueprints = [(main,""),(auth_bp,""),(admin_bp,"/admin"),(clinic_bp,"/clinic"),
                   (pos_bp,"/pos"),(messages_bp,"/messages"),(api_bp,"/api"),(cloud_bp,"/cloud")]
 
+    def _device_id_str(_app):
+        try:
+            from . import licence_guard as _lg
+            return _lg.show(_lg.device_id(_app))
+        except Exception:
+            return ""
+
     def _branding():
         c=app.config
         # Version stamp for CSS/JS so browsers always load the latest after an
@@ -388,6 +395,7 @@ self.addEventListener('activate', function(e){
             PORTAL_ONLINE=str(app.config.get("SQLALCHEMY_DATABASE_URI","")).startswith("postgresql"),
             ONLINE_URL=os.environ.get("PORTAL_ONLINE_URL","https://ajose-health.onrender.com/portal/"),
             HUB_URL=(get_setting("hub_url","") or os.environ.get("PORTAL_HUB_URL","")),
+            DEVICE_ID=_device_id_str(app),
             PARKED_COUNT=_parked_count(),
             RX_PENDING_COUNT=_rx_pending_count())
     def _rx_pending_count():
@@ -445,6 +453,52 @@ self.addEventListener('activate', function(e){
                  # time setup, so a fresh or reset admin can restore right away
                  "portal_admin.backup_restore", "portal_admin.restore",
                  "portal_admin.backup"}
+    # ── Remote block (kill-switch): if this device is on the blocked list, stop
+    # the whole app and show one message. Registered first so it beats every
+    # other page. ──
+    @app.before_request
+    def _block_guard():
+        try:
+            from flask import request, Response
+            p = request.path or ""
+            if p.endswith("/blocked.json"):
+                return  # the status check must keep answering, so devices can tell
+            from . import licence_guard as _lg
+            if _lg.is_blocked(app):
+                return Response(_lg.message_page(), mimetype="text/html")
+        except Exception:
+            pass
+
+    @app.route("/portal/blocked.json")
+    def _blocked_json():
+        from flask import jsonify
+        from . import licence_guard as _lg
+        return jsonify({"blocked": _lg.is_blocked(app),
+                        "id": _lg.show(_lg.device_id(app))})
+
+    # Keep the blocked state fresh: check at startup and every 20 minutes.
+    def _start_block_refresher():
+        import threading
+        from . import licence_guard as _lg
+        def loop():
+            import time
+            while True:
+                try:
+                    with app.app_context():
+                        _lg.refresh_block_state(app)
+                except Exception:
+                    pass
+                time.sleep(1200)
+        try:
+            with app.app_context():
+                _lg.refresh_block_state(app)
+        except Exception:
+            pass
+        threading.Thread(target=loop, daemon=True).start()
+    if not app.config.get("_BLOCK_REFRESHER"):
+        app.config["_BLOCK_REFRESHER"] = True
+        _start_block_refresher()
+
     _auto_backup_state = {"running": False}
 
     @app.before_request
