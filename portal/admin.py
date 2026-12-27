@@ -2465,6 +2465,16 @@ def backup():
             (Path(bdir) / fname).write_text(body, encoding="utf-8")
     except Exception:
         pass
+    # Online: also keep the backup in Google Drive, so Neon holds only records.
+    try:
+        uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+        if uri.startswith("postgresql"):
+            from .cloud import cloud_save_file, cloud_configured
+            if cloud_configured():
+                cloud_save_file(fname, "application/json", body.encode("utf-8"),
+                                folder="AJOSE Backups")
+    except Exception:
+        pass
     audit("BACKUP_DOWNLOAD", f"size={len(body)}")
     resp = make_response(body)
     resp.headers["Content-Type"] = "application/json; charset=utf-8"

@@ -208,6 +208,52 @@ def sync_once():
     return {"ok": True, "counts": counts}
 
 
+def cloud_configured():
+    cfg = get_cloud_config()
+    return bool(cfg.get("on") and cfg.get("url") and cfg.get("secret"))
+
+
+def _cloud_post(op, extra, timeout=40):
+    cfg = get_cloud_config()
+    if not cfg.get("url"):
+        return {"ok": False, "error": "no cloud link set"}
+    body = {"secret": cfg["secret"], "op": op}
+    body.update(extra or {})
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(cfg["url"], data=data, method="POST",
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def cloud_save_file(name, mime, raw_bytes, folder="AJOSE Scans", timeout=60):
+    """Upload a file's bytes to Google Drive through the cloud script.
+    Returns the Drive file id, or None on any failure."""
+    try:
+        import base64
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        j = _cloud_post("savefile", {"name": name, "mime": mime,
+                                     "folder": folder, "b64": b64}, timeout)
+        return j.get("id") if j.get("ok") else None
+    except Exception:
+        return None
+
+
+def cloud_get_file(drive_id, timeout=60):
+    """Fetch a file from Drive through the cloud script.
+    Returns (bytes, mime, name) or None."""
+    try:
+        import base64
+        j = _cloud_post("getfile", {"id": drive_id}, timeout)
+        if not j.get("ok"):
+            return None
+        return (base64.b64decode(j.get("b64") or ""),
+                j.get("mime") or "application/octet-stream",
+                j.get("name") or "file")
+    except Exception:
+        return None
+
+
 # ── background sync: every few minutes while cloud sync is on ──
 _started = False
 def start_background(app, every=180):

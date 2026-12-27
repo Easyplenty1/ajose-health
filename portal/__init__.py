@@ -30,41 +30,66 @@ _TEST_BLOB_HOOK = {"done": False}
 
 
 def _install_test_blob_capture(db):
-    """Keep a copy of every uploaded test file inside the database, so its
-    download link also works online (where the uploads folder is wiped on
-    restart). Runs for any TestRecord that has a saved file but no blob yet,
-    whichever upload path created it. Registered once."""
+    """Make sure every uploaded test file is stored where its download link can
+    reach it, whichever upload path created it.
+
+      - On the PC (local): the file is already saved in the Documents folder on
+        disk, so nothing is stored in the database.
+      - Online (cloud database): the file is uploaded to Google Drive through the
+        cloud script and only its Drive id is kept, so the database holds records
+        only. If Drive is not set up or the upload fails, the bytes are kept in
+        the database as a fallback so the scan is never lost.
+
+    Registered once."""
     if db is None or _TEST_BLOB_HOOK["done"]:
         return
     from sqlalchemy import event
 
     @event.listens_for(db.session, "before_flush")
-    def _fill_test_blob(session, flush_ctx, instances):
+    def _offload_test_file(session, flush_ctx, instances):
         import os
         from flask import current_app
         from .models import TestRecord
         try:
             tests_dir = current_app.config.get("PORTAL_TESTS_DIR")
+            uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
         except Exception:
             return
         if not tests_dir:
             return
+        online = uri.startswith("postgresql")
+        if not online:
+            return   # local: the file lives in the Documents folder on disk
         for obj in list(session.new) + list(session.dirty):
             if not isinstance(obj, TestRecord):
                 continue
-            if not obj.pdf_filename or obj.pdf_blob:
+            if not obj.pdf_filename or obj.drive_file_id or obj.pdf_blob:
                 continue
             try:
                 p = os.path.join(tests_dir, obj.pdf_filename)
-                if os.path.exists(p) and os.path.getsize(p) > 0:
-                    with open(p, "rb") as fh:
-                        obj.pdf_blob = fh.read()
-                    n = obj.pdf_filename.lower()
-                    obj.pdf_mime = ("application/pdf" if n.endswith(".pdf")
-                                    else "image/jpeg" if n.endswith((".jpg", ".jpeg"))
-                                    else "image/png" if n.endswith(".png")
-                                    else "image/bmp" if n.endswith(".bmp")
-                                    else "application/octet-stream")
+                if not (os.path.exists(p) and os.path.getsize(p) > 0):
+                    continue
+                with open(p, "rb") as fh:
+                    raw = fh.read()
+                n = obj.pdf_filename.lower()
+                mime = ("application/pdf" if n.endswith(".pdf")
+                        else "image/jpeg" if n.endswith((".jpg", ".jpeg"))
+                        else "image/png" if n.endswith(".png")
+                        else "image/bmp" if n.endswith(".bmp")
+                        else "application/octet-stream")
+                fid = None
+                try:
+                    from .cloud import cloud_save_file, cloud_configured
+                    if cloud_configured():
+                        fid = cloud_save_file(obj.pdf_original or obj.pdf_filename, mime, raw,
+                                              folder="AJOSE Scans")
+                except Exception:
+                    fid = None
+                if fid:
+                    obj.drive_file_id = fid          # in Drive; Neon keeps records only
+                else:
+                    obj.pdf_blob = raw               # fallback so the scan is not lost
+                    obj.pdf_mime = mime
             except Exception:
                 pass
 

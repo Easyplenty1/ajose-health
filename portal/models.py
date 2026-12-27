@@ -499,6 +499,9 @@ class TestRecord(db.Model):
     # the local PC the file on disk is used; this is the fallback the link uses.
     pdf_blob      = db.Column(db.LargeBinary)
     pdf_mime      = db.Column(db.String(80))
+    # Google Drive file id, used online: the scan lives in Drive (not Neon), and
+    # the download link fetches it from there. Empty on the PC (file is on disk).
+    drive_file_id = db.Column(db.String(80))
     result_at     = db.Column(db.DateTime)
     # who / when (uploaded by nurse OR doctor)
     nurse_id      = db.Column(db.Integer)

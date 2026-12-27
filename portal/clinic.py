@@ -1755,10 +1755,24 @@ def test_file_download(rid):
     if role not in ("admin", "doctor") and rec.nurse_id != getattr(current_user, "id", None):
         abort(403)
     dl_name = rec.pdf_original or rec.pdf_filename or "scan.pdf"
+    # 1) The file on this PC's folder (local).
     if rec.pdf_filename:
         p = Path(current_app.config["PORTAL_TESTS_DIR"]) / rec.pdf_filename
         if p.exists():
             return send_file(str(p), as_attachment=True, download_name=dl_name)
+    # 2) The copy in Google Drive (online), fetched behind this login.
+    if getattr(rec, "drive_file_id", None):
+        try:
+            from .cloud import cloud_get_file
+            got = cloud_get_file(rec.drive_file_id)
+            if got:
+                data, mime, name = got
+                return send_file(BytesIO(data), as_attachment=True,
+                                 download_name=(rec.pdf_original or name or dl_name),
+                                 mimetype=mime or "application/octet-stream")
+        except Exception:
+            pass
+    # 3) Last resort: a copy kept in the database (fallback).
     if rec.pdf_blob:
         return send_file(BytesIO(rec.pdf_blob), as_attachment=True, download_name=dl_name,
                          mimetype=rec.pdf_mime or "application/octet-stream")
