@@ -461,8 +461,8 @@ self.addEventListener('activate', function(e){
         try:
             from flask import request, Response
             p = request.path or ""
-            if p.endswith("/blocked.json"):
-                return  # the status check must keep answering, so devices can tell
+            if p.endswith("/blocked.json") or p.endswith("/device-checkin"):
+                return  # these must keep answering, so devices can report and tell
             from . import licence_guard as _lg
             if _lg.is_blocked(app):
                 return Response(_lg.message_page(), mimetype="text/html")
@@ -475,6 +475,28 @@ self.addEventListener('activate', function(e){
         from . import licence_guard as _lg
         return jsonify({"blocked": _lg.is_blocked(app),
                         "id": _lg.show(_lg.device_id(app))})
+
+    @app.route("/portal/device-checkin", methods=["POST"])
+    def _device_checkin():
+        # A phone reports its own ID so it appears in the Code Maker device list
+        # and can be blocked on its own. The phone never holds the cloud secret;
+        # this server forwards the check-in to the cloud script.
+        from flask import request, jsonify
+        from . import licence_guard as _lg
+        data = request.get_json(silent=True) or {}
+        pid = _lg.clean(data.get("id", ""))
+        name = (data.get("name") or "AJOSE phone")[:60]
+        phone_blocked = False
+        try:
+            from .cloud import cloud_configured, _cloud_post
+            if cloud_configured() and pid:
+                j = _cloud_post("status", {"id": _lg.show(pid), "name": name, "kind": "phone"}, timeout=15)
+                if j.get("ok"):
+                    phone_blocked = bool(j.get("blocked"))
+        except Exception:
+            pass
+        return jsonify({"ok": True, "blocked": phone_blocked,
+                        "server_blocked": _lg.is_blocked(app)})
 
     # Keep the blocked state fresh: check at startup and every 20 minutes.
     def _start_block_refresher():
