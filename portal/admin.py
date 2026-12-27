@@ -1,6 +1,7 @@
 """Admin blueprint — dashboard, users, stock (menu/products), services, settings,
    backup, restore."""
 import json
+import threading
 from datetime import date, datetime
 from flask import (Blueprint, render_template, request, redirect, url_for,
                    flash, jsonify, make_response, abort, current_app, g)
@@ -2786,10 +2787,84 @@ def restore():
 
     audit("RESTORE", f"tables={list(inserted.keys())}")
     summary = ", ".join(f"{k}={v}" for k, v in inserted.items() if v)
-    flash(f"Restore complete. Records loaded: {summary}. "
+
+    # ── 6. PROPAGATE: load-to-system-first, then push onward ──
+    # On the PC (local SQLite) the data has just been restored into the system.
+    # Now send the records up to the online clinic and the scan/report files up
+    # to Google Drive, so one restore makes every device normal again. Runs in
+    # the background so the page returns at once; the online copy keeps records
+    # only and the files live in Drive.
+    extra_msg = ""
+    if is_sqlite:
+        try:
+            from .cloud import cloud_configured
+            if cloud_configured():
+                app_obj = current_app._get_current_object()
+                threading.Thread(
+                    target=_post_restore_propagate, args=(app_obj,), daemon=True
+                ).start()
+                extra_msg = (" The records are being sent up to the online clinic "
+                             "and the files to Google Drive in the background.")
+        except Exception as _e:
+            print("post-restore propagate note:", _e)
+
+    flash(f"Restore complete. Records loaded: {summary}.{extra_msg} "
           "Please log out and back in to refresh your session.",
           "success")
     return redirect(url_for("portal_admin.backup_restore"))
+
+
+def _post_restore_propagate(app):
+    """After a PC restore: upload any local scan/report files that are not yet
+    in Google Drive, then run one cloud sync so the records go up to the online
+    clinic and back down merged. Best-effort and silent (background thread)."""
+    import os as _os
+    with app.app_context():
+        try:
+            from .cloud import cloud_configured, cloud_save_file, sync_once
+            if not cloud_configured():
+                return
+            tests_dir = app.config.get("PORTAL_TESTS_DIR") or ""
+            uploaded = 0
+            for rec in TestRecord.query.all():
+                try:
+                    if getattr(rec, "drive_file_id", None):
+                        continue  # already in Drive
+                    raw = None
+                    name = getattr(rec, "pdf_filename", None) or f"scan_{rec.id}.pdf"
+                    mime = getattr(rec, "pdf_mime", None) or "application/pdf"
+                    blob = getattr(rec, "pdf_blob", None)
+                    if blob:
+                        raw = blob
+                    elif getattr(rec, "pdf_filename", None):
+                        p = _os.path.join(tests_dir, rec.pdf_filename)
+                        if _os.path.exists(p):
+                            with open(p, "rb") as fh:
+                                raw = fh.read()
+                    if not raw:
+                        continue
+                    fid = cloud_save_file(name, mime, raw)
+                    if fid:
+                        rec.drive_file_id = fid
+                        uploaded += 1
+                except Exception:
+                    continue
+            if uploaded:
+                try:
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+            # Push records up (and pull the merged set back down).
+            try:
+                sync_once()
+            except Exception:
+                pass
+            try:
+                audit("RESTORE_PROPAGATE", f"files_to_drive={uploaded}")
+            except Exception:
+                pass
+        except Exception as e:
+            print("post-restore propagate failed:", e)
 
 
 # ═══════════════════════════════ MIGRATE FROM AJOSE ════════════════
