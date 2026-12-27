@@ -494,6 +494,11 @@ class TestRecord(db.Model):
     # result
     pdf_filename  = db.Column(db.String(255))           # stored file name
     pdf_original  = db.Column(db.String(255))           # name the nurse uploaded
+    # A copy of the uploaded file kept in the database, so its download link
+    # keeps working online (where the uploads folder is wiped on restart). On
+    # the local PC the file on disk is used; this is the fallback the link uses.
+    pdf_blob      = db.Column(db.LargeBinary)
+    pdf_mime      = db.Column(db.String(80))
     result_at     = db.Column(db.DateTime)
     # who / when (uploaded by nurse OR doctor)
     nurse_id      = db.Column(db.Integer)

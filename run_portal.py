@@ -161,6 +161,8 @@ def _ensure_columns(app):
             ("prescription_items", "dispensed_qty", "INTEGER"),
             ("prescription_items", "dispensed_unit", "VARCHAR(10)"),
             ("prescription_items", "dispensed_unit_price", "DOUBLE PRECISION"),
+            ("test_records", "pdf_blob", "BYTEA"),
+            ("test_records", "pdf_mime", "VARCHAR(80)"),
         ]
         try:
             for table, col, coltype in pg_cols:
@@ -192,7 +194,9 @@ def _ensure_columns(app):
               ("prescriptions", "paid_at", "DATETIME"),
               ("prescription_items", "dispensed_qty", "INTEGER"),
               ("prescription_items", "dispensed_unit", "VARCHAR(10)"),
-              ("prescription_items", "dispensed_unit_price", "FLOAT")]
+              ("prescription_items", "dispensed_unit_price", "FLOAT"),
+              ("test_records", "pdf_blob", "BLOB"),
+              ("test_records", "pdf_mime", "VARCHAR(80)")]
     try:
         for table, col, coltype in wanted:
             rows = db.session.execute(_text(f"PRAGMA table_info({table})")).fetchall()

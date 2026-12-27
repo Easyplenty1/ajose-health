@@ -26,9 +26,55 @@ def load_portal_user(uid):
     except (ValueError, TypeError):
         return None
 
+_TEST_BLOB_HOOK = {"done": False}
+
+
+def _install_test_blob_capture(db):
+    """Keep a copy of every uploaded test file inside the database, so its
+    download link also works online (where the uploads folder is wiped on
+    restart). Runs for any TestRecord that has a saved file but no blob yet,
+    whichever upload path created it. Registered once."""
+    if db is None or _TEST_BLOB_HOOK["done"]:
+        return
+    from sqlalchemy import event
+
+    @event.listens_for(db.session, "before_flush")
+    def _fill_test_blob(session, flush_ctx, instances):
+        import os
+        from flask import current_app
+        from .models import TestRecord
+        try:
+            tests_dir = current_app.config.get("PORTAL_TESTS_DIR")
+        except Exception:
+            return
+        if not tests_dir:
+            return
+        for obj in list(session.new) + list(session.dirty):
+            if not isinstance(obj, TestRecord):
+                continue
+            if not obj.pdf_filename or obj.pdf_blob:
+                continue
+            try:
+                p = os.path.join(tests_dir, obj.pdf_filename)
+                if os.path.exists(p) and os.path.getsize(p) > 0:
+                    with open(p, "rb") as fh:
+                        obj.pdf_blob = fh.read()
+                    n = obj.pdf_filename.lower()
+                    obj.pdf_mime = ("application/pdf" if n.endswith(".pdf")
+                                    else "image/jpeg" if n.endswith((".jpg", ".jpeg"))
+                                    else "image/png" if n.endswith(".png")
+                                    else "image/bmp" if n.endswith(".bmp")
+                                    else "application/octet-stream")
+            except Exception:
+                pass
+
+    _TEST_BLOB_HOOK["done"] = True
+
+
 def register_portal(app, db=None, login_manager=None, url_prefix="/portal",
                     uploads_dir=None, voice_dir=None):
     extensions.bind(db, login_manager)
+    _install_test_blob_capture(db)
     inst = app.instance_path
     app.config.setdefault("PORTAL_UPLOADS_DIR", uploads_dir or os.path.join(inst,"portal_uploads"))
     app.config.setdefault("PORTAL_VOICE_DIR", voice_dir or os.path.join(inst,"portal_voice"))

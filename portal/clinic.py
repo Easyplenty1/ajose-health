@@ -246,19 +246,73 @@ def _flash_import_summary(imported, warned, blocked):
         flash(f"Skipped {name}: {why}.", "danger")
 
 
-def _notify_admins_new_result(patient, label):
-    """Drop a notice in each admin's Staff Chat when a new result is filed."""
+def _doc_admin_recipients():
+    """Active doctors and admins (except whoever is doing the sending)."""
+    from .models import StaffUser
     try:
-        from .models import StaffUser, Message
-        body = (f"🧬 New test result on file: {patient.full_name} ({patient.patient_code}), "
-                f"check {label}, added by {current_user.full_name}. "
-                f"Open the patient Folder to view the comparison.")
-        for a in StaffUser.query.filter_by(role="admin", active=True).all():
-            if a.id == current_user.id:
-                continue
-            db.session.add(Message(sender_id=current_user.id, recipient_id=a.id, body=body))
+        return [u for u in StaffUser.query.filter(
+                    StaffUser.role.in_(["admin", "doctor"]),
+                    StaffUser.active == True).all()      # noqa: E712
+                if u.id != getattr(current_user, "id", None)]
+    except Exception:
+        return []
+
+
+def _notify_link(patient, headline, rec=None):
+    """Send the doctor and admin a download link to what the nurse produced:
+    a notice inside the app (Staff Chat) and, when email is set up, an email.
+    The link opens the patient folder (report, slip, history) and, when there is
+    an uploaded scan, a direct download of it. The links need a doctor/admin
+    login, and work both online and on the local PC."""
+    try:
+        from flask import url_for
+        from .models import Message
+        folder = url_for("portal_clinic.patient_folder", pid=patient.id, _external=True)
+        scan = None
+        if rec is not None and getattr(rec, "id", None) and getattr(rec, "pdf_filename", None):
+            scan = url_for("portal_clinic.test_file_download", rid=rec.id, _external=True)
+
+        body = (f"🧬 {headline}: {patient.full_name} ({patient.patient_code}), "
+                f"by {current_user.full_name}.\nOpen folder: {folder}")
+        if scan:
+            body += f"\nDownload scan: {scan}"
+
+        recips = _doc_admin_recipients()
+        for u in recips:
+            db.session.add(Message(sender_id=current_user.id, recipient_id=u.id, body=body))
+
+        # Email as well (best-effort: never block the clinic flow on mail).
+        try:
+            from .mailer import smtp_configured, send_email
+            if smtp_configured():
+                clinic = current_app.config.get("PORTAL_CLINIC_NAME", "AJOSE Herbal Care")
+                subject = f"{clinic} — {headline}: {patient.full_name}"
+                text = (f"{headline}: {patient.full_name} ({patient.patient_code}), "
+                        f"by {current_user.full_name}.\n\n"
+                        f"Open the patient folder (sign in as doctor or admin):\n{folder}\n")
+                if scan:
+                    text += f"\nDownload the uploaded scan:\n{scan}\n"
+                html = (f"<p><b>{headline}:</b> {patient.full_name} "
+                        f"({patient.patient_code}), by {current_user.full_name}.</p>"
+                        f"<p><a href='{folder}'>Open the patient folder</a> "
+                        f"(sign in as doctor or admin).</p>")
+                if scan:
+                    html += f"<p><a href='{scan}'>Download the uploaded scan</a></p>"
+                for u in recips:
+                    if (u.email or "").strip():
+                        try:
+                            send_email(u.email, subject, text, html)
+                        except Exception:
+                            pass
+        except Exception:
+            pass
     except Exception:
         pass
+
+
+def _notify_admins_new_result(patient, label, rec=None):
+    """A new test result was filed: tell the doctor and admin, with a link."""
+    _notify_link(patient, f"New test result ({label})", rec=rec)
 
 
 def _attach_quantum_file(file_storage, patient, visit=None):
@@ -546,7 +600,7 @@ def nurse_register():
             else:
                 qmsg = " Report attached (could not auto-read it)."
             _lbl = qres.result_at.strftime("%d-%m-%y") if qres.result_at else "new"
-            _notify_admins_new_result(patient, _lbl)
+            _notify_admins_new_result(patient, _lbl, rec=qres)
 
         # Record the service(s) selected at registration as this visit's
         # payment: creates a Sale (so it shows on the slip and in earnings).
@@ -733,6 +787,8 @@ def nurse_send(vid):
     v = db.session.get(Visit, vid) or abort(404)
     v.status = "WAITING_DOCTOR"
     v.sent_doctor_at = datetime.utcnow()
+    if v.patient:
+        _notify_link(v.patient, "Patient sent to doctor")
     db.session.commit()
     audit("VISIT_TO_DOCTOR", f"visit_id={vid}")
     flash("Sent to doctor.", "success")
@@ -1186,6 +1242,13 @@ def nurse_test_upload(tid):
             rec.abnormal_count = data.get("abnormal")
             extracted_note = (f" Auto-read {data.get('total','?')} readings, "
                               f"{data.get('abnormal','?')} abnormal.")
+    except Exception:
+        pass
+
+    # Tell the doctor and admin, with a download link to this result.
+    try:
+        if rec.patient:
+            _notify_link(rec.patient, f"Test result uploaded ({rec.test_name})", rec=rec)
     except Exception:
         pass
 
@@ -1676,6 +1739,30 @@ def build_mirror():
 def mirror_json():
     """Session route: the full clinic copy for a logged-in device."""
     return jsonify(build_mirror())
+
+
+@bp.route("/testfile/<int:rid>")
+@login_required
+def test_file_download(rid):
+    """Download a nurse-uploaded test file. Only the doctor, the admin, or the
+    nurse who filed it may open it. Serves the file from the PC's disk when it
+    is there (local), and from the database copy otherwise (online)."""
+    from io import BytesIO
+    from pathlib import Path
+    from flask import current_app
+    rec = db.session.get(TestRecord, rid) or abort(404)
+    role = getattr(current_user, "role", None)
+    if role not in ("admin", "doctor") and rec.nurse_id != getattr(current_user, "id", None):
+        abort(403)
+    dl_name = rec.pdf_original or rec.pdf_filename or "scan.pdf"
+    if rec.pdf_filename:
+        p = Path(current_app.config["PORTAL_TESTS_DIR"]) / rec.pdf_filename
+        if p.exists():
+            return send_file(str(p), as_attachment=True, download_name=dl_name)
+    if rec.pdf_blob:
+        return send_file(BytesIO(rec.pdf_blob), as_attachment=True, download_name=dl_name,
+                         mimetype=rec.pdf_mime or "application/octet-stream")
+    abort(404)
 
 
 @bp.route("/patient/<int:pid>/folder")
