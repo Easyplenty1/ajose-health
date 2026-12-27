@@ -209,6 +209,8 @@
 {# these must also run on the sign-in and unlock pages (user not yet authenticated) #}
 <script src="{{ url_for('portal_main.static', filename='js/offline_auth.js') }}?v={{ ASSET_V }}"></script>
 <script src="{{ url_for('portal_main.static', filename='js/webauthn.js') }}?v={{ ASSET_V }}"></script>
+<script>window.AJ_ONLINE_URL="{{ ONLINE_URL }}";window.AJ_HUB_URL="{{ HUB_URL }}";</script>
+<script src="{{ url_for('portal_main.static', filename='js/autoswitch.js') }}?v={{ ASSET_V }}"></script>
 {% if current_user.is_authenticated %}
 <script>window.AJOSE_USER = {{ current_user.username|tojson }};</script>
 <script>

@@ -2147,6 +2147,7 @@ SETTING_KEYS = [
     ("smtp_password",    "Sending email app password",                   "text"),
     ("smtp_ssl",         "Use SSL? (1 for port 465, otherwise 0)",       "text"),
     ("mail_from",        "From address shown (leave blank to use the sending email)", "text"),
+    ("hub_url",          "Wi-Fi hub PC address for offline sharing, e.g. http://192.168.1.20:5000/portal/ (leave blank if not used)", "text"),
 ]
 
 ALLOWED_LOGO_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}

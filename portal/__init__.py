@@ -331,7 +331,8 @@ self.addEventListener('activate', function(e){
                     os.path.join(_base,"static","js","offline.js"),
                     os.path.join(_base,"static","js","offline_db.js"),
                     os.path.join(_base,"static","js","offline_auth.js"),
-                    os.path.join(_base,"static","js","webauthn.js")]
+                    os.path.join(_base,"static","js","webauthn.js"),
+                    os.path.join(_base,"static","js","autoswitch.js")]
             asset_v=int(max(os.path.getmtime(f) for f in _files if os.path.exists(f)))
         except Exception:
             asset_v=0
@@ -386,6 +387,7 @@ self.addEventListener('activate', function(e){
             READ_ONLY=bool(app.config.get("PORTAL_READONLY")),
             PORTAL_ONLINE=str(app.config.get("SQLALCHEMY_DATABASE_URI","")).startswith("postgresql"),
             ONLINE_URL=os.environ.get("PORTAL_ONLINE_URL","https://ajose-health.onrender.com/portal/"),
+            HUB_URL=(get_setting("hub_url","") or os.environ.get("PORTAL_HUB_URL","")),
             PARKED_COUNT=_parked_count(),
             RX_PENDING_COUNT=_rx_pending_count())
     def _rx_pending_count():
