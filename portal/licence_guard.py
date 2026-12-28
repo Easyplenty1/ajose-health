@@ -145,6 +145,7 @@ def refresh_block_state(app):
             j = _cloud_post("status", {"id": show(mine), "name": name, "kind": kind}, timeout=15)
             if j.get("ok"):
                 _set_flag(app, bool(j.get("blocked")))
+                _apply_cloud_approval(app, j)
                 return
     except Exception:
         pass
@@ -163,6 +164,110 @@ def refresh_block_state(app):
             blocked = True
             break
     _set_flag(app, blocked)
+
+
+# ───────────────────────── activation (approval + end date) ─────────────────
+# A device is allowed only when it holds a valid signed code for its own ID. The
+# code also carries the end day, so the device can lock itself offline when the
+# day passes. The owner/admin approves a device (which hands it a code); existing
+# installs that already have data are grandfathered so a rollout never locks them.
+import json as _json_mod
+
+
+def _act_path(app):
+    return os.path.join(app.instance_path, "activation.json")
+
+
+def read_activation(app):
+    try:
+        with open(_act_path(app), "r", encoding="utf-8") as fh:
+            d = _json_mod.load(fh)
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def write_activation(app, d):
+    try:
+        os.makedirs(app.instance_path, exist_ok=True)
+        with open(_act_path(app), "w", encoding="utf-8") as fh:
+            _json_mod.dump(d, fh)
+    except Exception:
+        pass
+
+
+def _store_code(app, code, until):
+    write_activation(app, {"approved": True, "until": int(until), "code": clean(code)})
+
+
+def _apply_cloud_approval(app, j):
+    """When the cloud says this device is approved and gives its code, cache it so
+    the device keeps working offline and self-locks on its end day."""
+    try:
+        if j.get("approved") and j.get("code"):
+            _store_code(app, j.get("code"), j.get("until", 32767))
+    except Exception:
+        pass
+
+
+def _looks_existing(app):
+    """True if this install already holds real data: then it is not a brand-new
+    device and must never be stopped by the approval rollout."""
+    try:
+        from .models import Patient, Sale, User
+        if Patient.query.first() is not None or Sale.query.first() is not None:
+            return True
+        if User.query.count() > 1:
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def ensure_activation(app):
+    """Grandfather an existing install (one that already has data) with an endless
+    code, so updating to the approval version never locks a working device."""
+    try:
+        from . import activation as _act
+        d = read_activation(app)
+        mine = device_id(app)
+        ok = d.get("code") and d.get("until") is not None and \
+            _act.until_day(mine, d.get("code")) == d.get("until")
+        if not ok and _looks_existing(app):
+            _store_code(app, _act.until_code(mine, _act.ENDLESS), _act.ENDLESS)
+    except Exception:
+        pass
+
+
+def activation_state(app):
+    """'blocked' | 'expired' | 'waiting' | 'ok'. Fails OPEN on any error so a bug
+    never bricks the app."""
+    try:
+        if is_blocked(app):
+            return "blocked"
+        from . import activation as _act
+        d = read_activation(app)
+        code = d.get("code")
+        until = d.get("until")
+        if code and until is not None and _act.until_day(device_id(app), code) == until:
+            if until >= _act.ENDLESS or _act.today() <= until:
+                return "ok"
+            return "expired"
+        return "waiting"
+    except Exception:
+        return "ok"
+
+
+def try_code(app, typed):
+    """Enter a code by hand (offline fallback). Returns the end day, or -1."""
+    try:
+        from . import activation as _act
+        day = _act.until_day(device_id(app), typed)
+        if day >= 0:
+            _store_code(app, typed, day)
+        return day
+    except Exception:
+        return -1
 
 
 # AJOSE emblem colour combination: gold, blue, green, white, red.
@@ -206,4 +311,46 @@ def message_page():
         "</style></head><body>"
         "<div class='msg'>" + _letter_spans("AJOSE HEALTH\nNEED UPDATE") + "</div>"
         "</body></html>"
+    )
+
+
+def waiting_page(app, error=""):
+    """Shown on a new device that has not been approved yet. Offers the admin a way
+    to approve it (from an approved device) and a code box as a fallback. It does
+    NOT mention blocking."""
+    try:
+        did = show(device_id(app))
+    except Exception:
+        did = ""
+    err = ("<p style='color:#ffd3d3;margin:.4rem 0'>" + error + "</p>") if error else ""
+    return (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>AJOSE Health</title><style>"
+        "html,body{margin:0;min-height:100%;font-family:Segoe UI,Arial,sans-serif;"
+        "background:radial-gradient(circle at 50% 30%,#0c3b6e,#08261c);color:#fff}"
+        "body{display:flex;align-items:center;justify-content:center;padding:24px}"
+        ".card{max-width:440px;width:100%;text-align:center}"
+        ".leaf{font-size:40px}"
+        "h1{font-size:22px;margin:.4rem 0}"
+        "p{opacity:.92;line-height:1.5}"
+        ".id{font-size:28px;font-weight:800;letter-spacing:2px;margin:.6rem 0;color:#F2C200}"
+        "form{margin-top:18px}"
+        "input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:0;"
+        "font-size:18px;text-align:center;letter-spacing:2px;text-transform:uppercase}"
+        "button{margin-top:10px;width:100%;padding:12px;border:0;border-radius:10px;"
+        "background:#15804A;color:#fff;font-size:17px;font-weight:700}"
+        "small{opacity:.7;display:block;margin-top:14px}"
+        "</style></head><body><div class='card'>"
+        "<div class='leaf'>&#127807;</div>"
+        "<h1>Waiting for approval</h1>"
+        "<p>This device is new. Ask your admin to approve it. Give them this device number:</p>"
+        "<div class='id'>" + did + "</div>"
+        + err +
+        "<form method='post' action='/portal/activate'>"
+        "<input name='code' placeholder='Activation code (if you have one)' autocomplete='off'>"
+        "<button type='submit'>Activate</button>"
+        "</form>"
+        "<small>It will open on its own once approved and online.</small>"
+        "</div></body></html>"
     )

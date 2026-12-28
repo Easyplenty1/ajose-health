@@ -116,6 +116,14 @@ def create_app():
     with app.app_context():
         db.create_all()
         _ensure_columns(app)
+        try:
+            from portal import licence_guard as _lg
+            # Grandfather BEFORE any auto-restore: a device that already has its own
+            # data is an existing install and is never locked; a brand-new device
+            # (empty now) still needs approval even if it restores a backup next.
+            _lg.ensure_activation(app)
+        except Exception as _e:
+            print("activation grandfather note:", _e)
         _auto_restore_if_empty(app)   # before seeding admin, so an empty clinic loads its latest backup
         _ensure_admin(app)
         _install_default_logo(app)

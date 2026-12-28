@@ -461,13 +461,28 @@ self.addEventListener('activate', function(e){
         try:
             from flask import request, Response
             p = request.path or ""
-            if p.endswith("/blocked.json") or p.endswith("/device-checkin"):
-                return  # these must keep answering, so devices can report and tell
+            if (p.endswith("/blocked.json") or p.endswith("/device-checkin")
+                    or p.endswith("/activate") or "/static/" in p):
+                return  # these must keep answering (report, activate, assets)
             from . import licence_guard as _lg
-            if _lg.is_blocked(app):
+            state = _lg.activation_state(app)
+            if state in ("blocked", "expired"):
                 return Response(_lg.message_page(), mimetype="text/html")
+            if state == "waiting":
+                return Response(_lg.waiting_page(app), mimetype="text/html")
         except Exception:
             pass
+
+    @app.route("/portal/activate", methods=["POST"])
+    def _activate():
+        from flask import request, redirect, Response
+        from . import licence_guard as _lg
+        typed = (request.form.get("code") or "").strip()
+        day = _lg.try_code(app, typed)
+        if day >= 0:
+            return redirect("/portal/")
+        return Response(_lg.waiting_page(app, "That code is not for this device."),
+                        mimetype="text/html")
 
     @app.route("/portal/blocked.json")
     def _blocked_json():
@@ -487,16 +502,23 @@ self.addEventListener('activate', function(e){
         pid = _lg.clean(data.get("id", ""))
         name = (data.get("name") or "AJOSE phone")[:60]
         phone_blocked = False
+        approved = False
+        until = 32767
+        code = ""
         try:
             from .cloud import cloud_configured, _cloud_post
             if cloud_configured() and pid:
                 j = _cloud_post("status", {"id": _lg.show(pid), "name": name, "kind": "phone"}, timeout=15)
                 if j.get("ok"):
                     phone_blocked = bool(j.get("blocked"))
+                    approved = bool(j.get("approved"))
+                    until = j.get("until", 32767)
+                    code = j.get("code", "")
         except Exception:
             pass
         return jsonify({"ok": True, "blocked": phone_blocked,
-                        "server_blocked": _lg.is_blocked(app)})
+                        "server_blocked": _lg.is_blocked(app),
+                        "approved": approved, "until": until, "code": code})
 
     # Keep the blocked state fresh: check at startup and every 15 seconds, so a
     # block (or unblock) from the Code Maker takes effect on this device almost

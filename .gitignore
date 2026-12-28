@@ -4,3 +4,5 @@ __pycache__/
 *.db
 .venv/
 cloud_config.json
+
+portal/_actsecret.py

@@ -4394,3 +4394,90 @@ def patient_file_pdf(pid):
     return send_file(buf, as_attachment=True,
                      download_name=f"{p.full_name.replace(' ','_')}_file.pdf",
                      mimetype="application/pdf")
+
+
+# ── New devices: the admin approves a device so staff can start working. This page
+# shows waiting/approved devices only. It never shows or mentions blocking. ──
+@bp.route("/devices", methods=["GET", "POST"])
+@login_required
+@role_required("admin")
+def devices():
+    from flask import render_template_string
+    from .cloud import cloud_configured, _cloud_post
+    from . import activation as act
+    note = ""
+    if request.method == "POST":
+        did = (request.form.get("id") or "").strip()
+        nm = (request.form.get("name") or "")
+        kd = (request.form.get("kind") or "")
+        if did and cloud_configured():
+            try:
+                code = act.until_code(did, act.ENDLESS)
+                _cloud_post("approve", {"id": did, "until": act.ENDLESS, "code": code,
+                                        "name": nm, "kind": kd}, timeout=15)
+                note = "Device approved."
+            except Exception:
+                note = "Could not approve right now. Try again."
+        return redirect(url_for("portal_admin.devices", note=note))
+    note = request.args.get("note", "")
+    rows = []
+    if cloud_configured():
+        try:
+            j = _cloud_post("approvals", {}, timeout=15)
+            if j.get("ok"):
+                rows = j.get("devices", [])
+        except Exception:
+            pass
+    import time as _t
+    for d in rows:
+        try:
+            ms = int(d.get("last", 0))
+            d["seen"] = _t.strftime("%d %b %Y, %I:%M %p", _t.localtime(ms / 1000)) if ms else "—"
+        except Exception:
+            d["seen"] = "—"
+        d["until_text"] = act.date_text(int(d.get("until", act.ENDLESS))) if d.get("approved") else ""
+    rows.sort(key=lambda d: (d.get("approved", False), -int(d.get("last", 0) or 0)))
+    return render_template_string(_DEVICES_HTML, rows=rows, note=note)
+
+
+_DEVICES_HTML = """
+{% extends "portal/base.html" %}
+{% block content %}
+<h2 style="margin:.2rem 0 1rem">New devices</h2>
+{% if note %}<div style="background:#e8f5e9;border:1px solid #bfe3c6;padding:.6rem .9rem;border-radius:8px;margin-bottom:1rem">{{ note }}</div>{% endif %}
+<p style="color:#555">Approve a device so it can be used. New devices wait here until you approve them.</p>
+<div style="overflow:auto">
+<table style="width:100%;border-collapse:collapse">
+<thead><tr style="text-align:left;border-bottom:2px solid #15804A">
+<th style="padding:.5rem">Device</th><th style="padding:.5rem">Type</th>
+<th style="padding:.5rem">Number</th><th style="padding:.5rem">Last seen</th>
+<th style="padding:.5rem">Status</th><th style="padding:.5rem"></th></tr></thead>
+<tbody>
+{% for d in rows %}
+<tr style="border-bottom:1px solid #eee">
+<td style="padding:.5rem">{{ d.name or "AJOSE device" }}</td>
+<td style="padding:.5rem;text-transform:capitalize">{{ d.kind or "—" }}</td>
+<td style="padding:.5rem;font-family:monospace">{{ d.id }}</td>
+<td style="padding:.5rem">{{ d.seen }}</td>
+<td style="padding:.5rem">
+  {% if d.approved %}<span style="color:#15804A;font-weight:700">Approved</span>
+    {% if d.until_text and d.until_text != 'no end date' %}<br><small style="color:#888">until {{ d.until_text }}</small>{% endif %}
+  {% else %}<span style="color:#c77800;font-weight:700">Waiting</span>{% endif %}
+</td>
+<td style="padding:.5rem">
+  {% if not d.approved %}
+  <form method="post" style="margin:0">
+    <input type="hidden" name="id" value="{{ d.id }}">
+    <input type="hidden" name="name" value="{{ d.name }}">
+    <input type="hidden" name="kind" value="{{ d.kind }}">
+    <button type="submit" style="background:#15804A;color:#fff;border:0;border-radius:8px;padding:.45rem .9rem;font-weight:700">Approve</button>
+  </form>
+  {% endif %}
+</td>
+</tr>
+{% else %}
+<tr><td colspan="6" style="padding:1rem;color:#888">No devices yet. A device appears here the first time it opens while online.</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endblock %}
+"""

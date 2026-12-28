@@ -139,6 +139,7 @@
     <a href="{{ url_for('portal_admin.partnership') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.partner') or request.endpoint=='admin.partnership' }}">🤝 Partnership</a>
     <a href="{{ url_for('portal_admin.backup_restore') }}" class="{{ 'active' if request.endpoint in ['admin.backup_restore','admin.backup','admin.restore'] }}">☁ Backup</a>
     <a href="{{ url_for('portal_admin.settings') }}"  class="{{ 'active' if request.endpoint=='admin.settings' }}">⚙ Settings</a>
+    <a href="{{ url_for('portal_admin.devices') }}"   class="{{ 'active' if request.endpoint=='admin.devices' }}">📱 New devices</a>
   {% elif role == 'cashier' %}
     <a href="{{ url_for('portal_pos.dashboard') }}"   class="{{ 'active' if request.endpoint=='pos.dashboard' }}">💰 POS</a>
     <a href="{{ url_for('portal_pos.rx_pending') }}"   class="{{ 'active' if request.endpoint in ['pos.rx_pending','pos.rx_checkout'] }}">💊 Prescriptions{% if RX_PENDING_COUNT %} ({{ RX_PENDING_COUNT }}){% endif %}</a>
