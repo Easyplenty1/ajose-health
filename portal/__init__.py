@@ -498,7 +498,9 @@ self.addEventListener('activate', function(e){
         return jsonify({"ok": True, "blocked": phone_blocked,
                         "server_blocked": _lg.is_blocked(app)})
 
-    # Keep the blocked state fresh: check at startup and every 20 minutes.
+    # Keep the blocked state fresh: check at startup and every 15 seconds, so a
+    # block (or unblock) from the Code Maker takes effect on this device almost
+    # at once while it is online, instead of after a long wait.
     def _start_block_refresher():
         import threading
         from . import licence_guard as _lg
@@ -510,7 +512,7 @@ self.addEventListener('activate', function(e){
                         _lg.refresh_block_state(app)
                 except Exception:
                     pass
-                time.sleep(1200)
+                time.sleep(15)
         try:
             with app.app_context():
                 _lg.refresh_block_state(app)
