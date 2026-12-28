@@ -204,8 +204,15 @@ def _apply_cloud_approval(app, j):
     """When the cloud says this device is approved and gives its code, cache it so
     the device keeps working offline and self-locks on its end day."""
     try:
+        from . import activation as _act
         if j.get("approved") and j.get("code"):
-            _store_code(app, j.get("code"), j.get("until", 32767))
+            code = j.get("code")
+            until = j.get("until", 32767)
+            # Only trust a code this device can actually verify, so an un-verifiable
+            # code (e.g. the secret isn't configured here yet) never overwrites a
+            # working state and locks the device.
+            if _act.until_day(device_id(app), code) == until:
+                _store_code(app, code, until)
     except Exception:
         pass
 
