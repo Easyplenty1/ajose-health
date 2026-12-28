@@ -193,11 +193,30 @@ def apply_tables(tables):
     return counts
 
 
+def _this_device():
+    """This system's id/name/kind for the Code Maker device list, or None."""
+    try:
+        from flask import current_app
+        from . import licence_guard as lg
+        app = current_app._get_current_object()
+        mine = lg.show(lg.clean(lg.device_id(app)))
+        name, kind = lg._device_label(app)
+        if mine:
+            return {"id": mine, "name": name, "kind": kind}
+    except Exception:
+        pass
+    return None
+
+
 def sync_once():
     cfg = get_cloud_config()
     if not cfg["url"]:
         return {"ok": False, "error": "no cloud link set"}
-    payload = json.dumps({"secret": cfg["secret"], "op": "sync", "tables": build_tables()}).encode("utf-8")
+    dev = _this_device()
+    body = {"secret": cfg["secret"], "op": "sync", "tables": build_tables()}
+    if dev:
+        body["device"] = dev          # so every synced system appears in Code Maker
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(cfg["url"], data=payload, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=40) as r:
