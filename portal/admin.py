@@ -2795,7 +2795,25 @@ def restore():
     # the background so the page returns at once; the online copy keeps records
     # only and the files live in Drive.
     extra_msg = ""
-    if is_sqlite:
+    master = (request.form.get("master") == "1")
+    if master:
+        # MASTER RESET: make the cloud and every other device match this backup
+        # exactly, deletions and all. The local DB already holds the backup now.
+        try:
+            from .cloud import cloud_configured, force_reset_to_backup
+            if cloud_configured():
+                j = force_reset_to_backup()
+                if j.get("ok"):
+                    extra_msg = (" Every device will now reset to match this backup "
+                                 "the next time it syncs (within about a minute).")
+                else:
+                    extra_msg = (" But sending it to the online clinic failed (" +
+                                 str(j.get("error", "")) + "); try the reset again.")
+            else:
+                extra_msg = " (Cloud is off, so only this device was reset.)"
+        except Exception as _e:
+            extra_msg = " But the online reset could not run: " + str(_e)
+    elif is_sqlite:
         try:
             from .cloud import cloud_configured
             if cloud_configured():
@@ -2808,7 +2826,8 @@ def restore():
         except Exception as _e:
             print("post-restore propagate note:", _e)
 
-    flash(f"Restore complete. Records loaded: {summary}.{extra_msg} "
+    head = "System reset to this backup." if master else "Restore complete."
+    flash(f"{head} Records loaded: {summary}.{extra_msg} "
           "Please log out and back in to refresh your session.",
           "success")
     return redirect(url_for("portal_admin.backup_restore"))

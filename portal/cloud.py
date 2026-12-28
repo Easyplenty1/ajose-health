@@ -193,6 +193,71 @@ def apply_tables(tables):
     return counts
 
 
+def _gen_path():
+    try:
+        d = current_app.instance_path
+        os.makedirs(d, exist_ok=True)
+    except Exception:
+        d = os.path.dirname(__file__)
+    return os.path.join(d, "cloud_reset_gen.txt")
+
+
+def _get_applied_gen():
+    try:
+        with open(_gen_path(), "r", encoding="utf-8") as fh:
+            return int((fh.read() or "0").strip() or "0")
+    except Exception:
+        return 0
+
+
+def _set_applied_gen(n):
+    try:
+        with open(_gen_path(), "w", encoding="utf-8") as fh:
+            fh.write(str(int(n)))
+    except Exception:
+        pass
+
+
+def apply_tables_replace(tables):
+    """Make the DB hold EXACTLY the given tables: delete every existing row in the
+    synced tables, then load the given rows. This is how a master reset propagates
+    deletions. Deletes are raw SQL in reverse dependency order (children first, so
+    no foreign key is ever orphaned and the ORM never nulls a child row), inserts
+    run in forward order (parents first)."""
+    from sqlalchemy import text
+    backend = db.engine.url.get_backend_name()
+    is_sqlite = backend == "sqlite"
+    is_pg = backend in ("postgresql", "postgres")
+    if is_pg:
+        db.session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
+    for name, m in reversed(CLOUD_MODELS):
+        db.session.execute(text('DELETE FROM "%s"' % m.__tablename__))
+    db.session.flush()
+    for name, m in CLOUD_MODELS:
+        rows = tables.get(name) or []
+        for row in rows:
+            rid = row.get("id")
+            if rid in (None, ""):
+                continue
+            vals = _coerce(m, row)
+            vals["id"] = rid
+            db.session.add(m(**vals))
+    db.session.commit()
+
+
+def force_reset_to_backup():
+    """Push the current local DB to the cloud as the master copy (op 'replace'),
+    which stamps a new generation so every other device adopts it. Call this right
+    after loading the backup into the local DB."""
+    try:
+        j = _cloud_post("replace", {"tables": build_tables()}, timeout=120)
+        if j.get("ok"):
+            _set_applied_gen(int(j.get("reset_gen") or 0))
+        return j
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
 def _this_device():
     """This system's id/name/kind for the Code Maker device list, or None."""
     try:
@@ -212,6 +277,25 @@ def sync_once():
     cfg = get_cloud_config()
     if not cfg["url"]:
         return {"ok": False, "error": "no cloud link set"}
+    # First, see if a master reset happened. If the cloud's generation is newer
+    # than what we've applied, adopt it wholesale (pull + replace, deletions and
+    # all) and do NOT push our old rows, which would undo the reset.
+    try:
+        ping = _cloud_post("ping", {}, timeout=20)
+        cloud_gen = int(ping.get("reset_gen") or 0)
+    except Exception:
+        cloud_gen = 0
+    if cloud_gen and cloud_gen > _get_applied_gen():
+        try:
+            pull = _cloud_post("pull", {}, timeout=90)
+            if pull.get("ok"):
+                apply_tables_replace(pull.get("tables") or {})
+                _set_applied_gen(cloud_gen)
+                try: audit("CLOUD_RESET_APPLIED", f"gen={cloud_gen}")
+                except Exception: pass
+                return {"ok": True, "reset": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
     dev = _this_device()
     body = {"secret": cfg["secret"], "op": "sync", "tables": build_tables()}
     if dev:
