@@ -264,8 +264,8 @@ def forgot_email():
         # Always show the same message — never reveal whether an account exists.
         generic = ("If an account with that username or email exists and has an "
                    "email on file, a reset link has been sent. Check the inbox.")
-        if not mailer.smtp_configured():
-            flash("Email is not set up on this server yet. Use the security-question "
+        if not mailer.mail_available():
+            flash("Email is not set up on this server yet. Use the security question "
                   "reset instead, or ask the admin.", "warning")
             return render_template("portal/auth/forgot_email.html")
         if user and user.active and user.email:
@@ -276,8 +276,38 @@ def forgot_email():
                 print(f"[EMAIL RESET] send failed for {user.username}: {e}")
                 audit("FORGOT_EMAIL_FAIL", f"user={user.username}")
         flash(generic, "info")
-        return render_template("portal/auth/forgot_email.html")
+        # Show the code entry box so the user can type the 6 digit code now.
+        return render_template("portal/auth/forgot_email.html", sent=True,
+                               ident=(ident if user else ""))
     return render_template("portal/auth/forgot_email.html")
+
+
+@bp.route("/reset-code", methods=["POST"])
+def reset_with_code():
+    """Set a new password using the 6 digit code emailed to the user."""
+    from . import mailer
+    ident = (request.form.get("ident") or "").strip()
+    code = (request.form.get("code") or "").strip()
+    new = request.form.get("new") or ""
+    confirm = request.form.get("confirm") or ""
+    user = (_find_user(ident)
+            or StaffUser.query.filter(StaffUser.email.ilike(ident)).first())
+    if not user or not mailer.verify_reset_code(user, code):
+        flash("Wrong or expired code. Check the email again, or send a new one.", "danger")
+        audit("RESET_CODE_FAIL", f"ident={ident}")
+        return render_template("portal/auth/forgot_email.html", sent=True, ident=ident)
+    if len(new) < 4:
+        flash("New password must be at least 4 characters.", "warning")
+        return render_template("portal/auth/forgot_email.html", sent=True, ident=ident)
+    if new != confirm:
+        flash("Passwords do not match.", "warning")
+        return render_template("portal/auth/forgot_email.html", sent=True, ident=ident)
+    user.set_password(new)
+    db.session.commit()
+    mailer.clear_reset_code(user)
+    audit("RESET_CODE_OK", f"user={user.username}", user_id=user.id)
+    flash("Password reset. You can now log in with the new password.", "success")
+    return redirect(url_for("portal_auth.login"))
 
 
 @bp.route("/reset/<token>", methods=["GET", "POST"])

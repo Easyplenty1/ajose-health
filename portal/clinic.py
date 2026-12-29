@@ -1666,7 +1666,7 @@ def build_mirror():
     """Build the full clinic snapshot (dict) for an offline device's copy.
     Staff rows carry safe fields only (no password or PIN hashes). Shared by
     the session route below and the credentialed /sync/mirror endpoint."""
-    from .models import Stock, Service, Sale, SaleItem
+    from .models import Stock, Service, Sale, SaleItem, TestRecord
 
     patients = [_row(p, [
         "id", "patient_code", "full_name", "date_of_birth", "age", "sex",
@@ -1719,11 +1719,22 @@ def build_mirror():
         "id", "username", "role", "full_name", "active",
     ]) for u in StaffUser.query.all()]
 
+    # Lab / diagnostic records, so nurses and doctors also receive test results
+    # offline. The raw file (pdf_blob) is left out to keep the copy light; the
+    # summary and measurements travel so trends and results still show offline.
+    test_records = [_row(t, [
+        "id", "patient_id", "visit_id", "test_name", "price", "is_paid",
+        "payment_method", "result_at", "nurse_id", "nurse_name", "uploaded_role",
+        "extracted_summary", "abnormal_count", "measurements_json",
+        "drive_file_id", "pdf_filename", "created_at",
+    ]) for t in TestRecord.query.all()]
+
     import time as _t
     tables = dict(
         patients=patients, visits=visits, vitals=vitals,
         prescriptions=prescriptions, stock=stock, services=services,
         sales=sales, sale_items=sale_items, staff=staff,
+        test_records=test_records,
     )
     return dict(
         ok=True,
