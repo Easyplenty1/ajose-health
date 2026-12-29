@@ -2637,6 +2637,11 @@ def restore():
     _keep_logo = get_setting("logo_filename", "")
     _keep_logo_custom = get_setting("logo_custom", "")
     _keep_logo_ver = get_setting("logo_src_version", "")
+    # Keep THIS device's own identity and activation through a restore, so loading
+    # someone else's backup never turns this device into that other device or
+    # changes whether it is activated. These belong to the machine, not the data.
+    _keep_devkey = get_setting("device_key", "")
+    _keep_actblob = get_setting("activation_blob", "")
 
     try:
         with db.engine.begin() as conn:
@@ -2782,6 +2787,16 @@ def restore():
         set_setting("logo_filename", _keep_logo or "")
         set_setting("logo_custom", _keep_logo_custom or "")
         set_setting("logo_src_version", _keep_logo_ver or "")
+    except Exception:
+        pass
+    # Put this device's own identity and activation back, so a restore never
+    # changes which device this is or whether it is activated. If this device had
+    # no identity yet (a fresh install), clear the one that came in the backup so
+    # it does not take over another device's identity: it mints its own and
+    # re-activates itself on next start (it now holds data).
+    try:
+        set_setting("device_key", _keep_devkey or "")
+        set_setting("activation_blob", _keep_actblob or "")
     except Exception:
         pass
 

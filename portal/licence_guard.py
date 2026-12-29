@@ -64,19 +64,36 @@ def device_key(app):
         sk = app.config.get("SECRET_KEY", "")
         if sk and sk != "dev-only-change-me":
             return "online:" + sk
-    # Local PC: a random key made once and kept in the data folder.
+    # Durable key kept in the database, so the ID stays the same across restarts
+    # on every platform (the online clinic's temp folder is wiped on restart, so
+    # a file alone would change the ID and keep asking for activation).
+    try:
+        from .utils import get_setting
+        v = (get_setting("device_key", "") or "").strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    # Local PC: a random key made once and kept in the data folder (and mirrored
+    # into the database above so it never changes).
     try:
         path = os.path.join(app.instance_path, "device.key")
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as fh:
                 v = fh.read().strip()
-                if v:
-                    return v
-        import uuid
-        v = uuid.uuid4().hex
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(v)
-        return v
+        else:
+            import uuid
+            v = uuid.uuid4().hex
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(v)
+        if v:
+            try:
+                from .utils import set_setting
+                set_setting("device_key", v)
+            except Exception:
+                pass
+            return v
+        return "ajose-device"
     except Exception:
         return "ajose-device"
 
@@ -179,6 +196,17 @@ def _act_path(app):
 
 
 def read_activation(app):
+    # Durable copy lives in the database (survives restarts and the online
+    # clinic wiping its temp folder); the file is only an offline cache.
+    try:
+        from .utils import get_setting
+        raw = get_setting("activation_blob", "")
+        if raw:
+            d = _json_mod.loads(raw)
+            if isinstance(d, dict) and d.get("code"):
+                return d
+    except Exception:
+        pass
     try:
         with open(_act_path(app), "r", encoding="utf-8") as fh:
             d = _json_mod.load(fh)
@@ -188,6 +216,13 @@ def read_activation(app):
 
 
 def write_activation(app, d):
+    # Save to the database first (permanent on both PC and online), then keep a
+    # file copy so the device still knows it is activated with no database handy.
+    try:
+        from .utils import set_setting
+        set_setting("activation_blob", _json_mod.dumps(d))
+    except Exception:
+        pass
     try:
         os.makedirs(app.instance_path, exist_ok=True)
         with open(_act_path(app), "w", encoding="utf-8") as fh:
@@ -221,10 +256,10 @@ def _looks_existing(app):
     """True if this install already holds real data: then it is not a brand-new
     device and must never be stopped by the approval rollout."""
     try:
-        from .models import Patient, Sale, User
+        from .models import Patient, Sale, StaffUser
         if Patient.query.first() is not None or Sale.query.first() is not None:
             return True
-        if User.query.count() > 1:
+        if StaffUser.query.count() > 1:
             return True
     except Exception:
         pass
