@@ -83,28 +83,47 @@ def _listen_loop(myid):
             pass
 
 
-def _sync_loop(app, secret):
-    from .cloud import apply_tables
+IS_HUB = {"v": False}     # so the rest of the app can show "this PC is the local hub"
+
+
+def _pick_hub(myid):
+    """The local hub is simply the AJOSE PC with the smallest id among those in
+    reach (including this one). Every PC works this out the same way, so they all
+    agree with no setup, and if the hub goes offline the next one takes over on
+    its own within a couple of minutes."""
+    now = time.time()
+    ids = [pid for pid, p in list(PEERS.items()) if now - p.get("ts", 0) < PEER_FRESH]
+    ids.append(myid)
+    hub = sorted(ids)[0]
+    return hub
+
+
+def _sync_loop(app, secret, myid):
+    """Hub model, so it stays light with many PCs: the hub holds the shared copy;
+    every other PC does ONE round trip a minute to the hub (send its changes, get
+    back the merged copy). The hub itself makes no outgoing calls."""
+    from .cloud import apply_tables, build_tables
     while True:
         time.sleep(SYNC_EVERY)
-        now = time.time()
-        peers = [p for p in list(PEERS.values()) if now - p["ts"] < PEER_FRESH]
-        if not peers:
-            continue
         try:
+            hub = _pick_hub(myid)
+            if hub == myid:
+                IS_HUB["v"] = True
+                continue                      # I am the hub; the others come to me
+            IS_HUB["v"] = False
+            peer = PEERS.get(hub)
+            if not peer or not peer.get("url"):
+                continue
             with app.app_context():
-                for p in peers:
-                    try:
-                        body = json.dumps({"secret": secret}).encode("utf-8")
-                        req = urllib.request.Request(
-                            p["url"] + "/portal/sync/lan-pull", data=body, method="POST",
-                            headers={"Content-Type": "application/json"})
-                        with urllib.request.urlopen(req, timeout=20) as r:
-                            jj = json.loads(r.read().decode("utf-8"))
-                        if jj.get("ok"):
-                            apply_tables(jj.get("tables") or {})
-                    except Exception:
-                        pass
+                tables = build_tables()
+                body = json.dumps({"secret": secret, "tables": tables}).encode("utf-8")
+                req = urllib.request.Request(
+                    peer["url"] + "/portal/sync/lan-sync", data=body, method="POST",
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    jj = json.loads(r.read().decode("utf-8"))
+                if jj.get("ok"):
+                    apply_tables(jj.get("tables") or {})
         except Exception:
             pass
 
@@ -132,4 +151,4 @@ def start_lan(app, port):
         pass
     threading.Thread(target=_broadcast_loop, args=(myid, name, port), daemon=True).start()
     threading.Thread(target=_listen_loop, args=(myid,), daemon=True).start()
-    threading.Thread(target=_sync_loop, args=(app, secret), daemon=True).start()
+    threading.Thread(target=_sync_loop, args=(app, secret, myid), daemon=True).start()

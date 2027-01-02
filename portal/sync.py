@@ -363,14 +363,12 @@ def status():
                    last_sync=last), 200
 
 
-@bp.route("/lan-pull", methods=["POST"])
-def lan_pull():
-    """Hand this PC's full copy to another AJOSE computer on the same local
-    network (they merge it, newest wins). Guarded by the shared secret so only
-    AJOSE apps that know it can read."""
-    from .cloud import get_cloud_config, build_tables
-    # Local network only. Never serve this on the internet-facing online clinic,
-    # and only to callers on a private network, so clinic data is not exposed.
+def _lan_denied(body):
+    """Return (json, code) if this local-network call must be refused, else None.
+    Local network only: never on the internet-facing online clinic, only from a
+    private address, and only with the shared secret, so clinic data is not
+    exposed on the internet."""
+    from .cloud import get_cloud_config
     uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
     if uri.startswith("postgresql"):
         return jsonify(ok=False, error="not available online"), 403
@@ -382,10 +380,38 @@ def lan_pull():
                or any(ra.startswith("::ffff:172.%d." % n) for n in range(16, 32)))
     if not private:
         return jsonify(ok=False, error="local network only"), 403
-    body = request.get_json(silent=True) or {}
     want = str(get_cloud_config().get("secret") or "")
-    if want and str(body.get("secret") or "") != want:
+    if want and str((body or {}).get("secret") or "") != want:
         return jsonify(ok=False, error="bad secret"), 403
+    return None
+
+
+@bp.route("/lan-pull", methods=["POST"])
+def lan_pull():
+    """Hand this PC's full copy to another AJOSE computer on the same local
+    network (they merge it, newest wins)."""
+    from .cloud import build_tables
+    body = request.get_json(silent=True) or {}
+    denied = _lan_denied(body)
+    if denied:
+        return denied
+    return jsonify(ok=True, tables=build_tables()), 200
+
+
+@bp.route("/lan-sync", methods=["POST"])
+def lan_sync():
+    """Hub endpoint: another PC sends its copy, the hub merges it (newest wins,
+    nothing deleted) and hands back the merged copy, so one round trip keeps both
+    in step. This is what lets many PCs scale through a single local hub."""
+    from .cloud import build_tables, apply_tables
+    body = request.get_json(silent=True) or {}
+    denied = _lan_denied(body)
+    if denied:
+        return denied
+    try:
+        apply_tables(body.get("tables") or {})
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 500
     return jsonify(ok=True, tables=build_tables()), 200
 
 
