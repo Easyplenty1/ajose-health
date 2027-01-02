@@ -130,6 +130,9 @@ def _sync_loop(app, secret, myid):
 
 def start_lan(app, port):
     """Start the beacon, the listener and the minute sync. PC only."""
+    import os as _os
+    if str(_os.environ.get("PORTAL_NO_LAN", "")).lower() in ("1", "true", "yes"):
+        return  # a public server (VPS/online) sets this: no local-network discovery
     try:
         uri = str(app.config.get("SQLALCHEMY_DATABASE_URI", ""))
         if uri.startswith("postgresql"):
