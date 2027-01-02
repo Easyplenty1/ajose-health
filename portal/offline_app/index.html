@@ -428,6 +428,10 @@
     <p class="muted">Used only when sending. Example: http://10.144.44.26:5000 or the hub phone address.</p>
     <input id="sv" placeholder="http://10.144.44.26:5000">
     <div style="height:12px"></div>
+    <label>Online clinic link</label>
+    <p class="muted">Used on its own when the PC is not in reach, so work still backs up online. Leave as is unless the address changes.</p>
+    <input id="onl" placeholder="https://ajose-health.onrender.com">
+    <div style="height:12px"></div>
     <label>Staff WhatsApp group link or number</label>
     <p class="muted">A group invite link (chat.whatsapp.com/…) or a number with country code (e.g. 2347015583317). Used by the Open in WhatsApp button.</p>
     <input id="waLink" placeholder="chat.whatsapp.com/…  or  2347015583317">
@@ -500,8 +504,16 @@ function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 
 function serverBase(){ return (localStorage.getItem("ajserver")||DEFAULT_SERVER).replace(/\/+$/,""); }
+// The online clinic, used on its own when the clinic PC is not in reach, so work
+// still backs up online from anywhere with internet (no local network needed).
+var DEFAULT_ONLINE = "https://ajose-health.onrender.com";
+function onlineBase(){ return (localStorage.getItem("ajonline")||DEFAULT_ONLINE).replace(/\/+$/,""); }
+// Where to send and pull: the clinic PC first (fast on the same WiFi), then the
+// online clinic. Both run the same app, so either one accepts the data.
+function syncTargets(){ var a=serverBase(), b=onlineBase(), out=[]; if(a) out.push(a); if(b && b!==a) out.push(b); return out; }
 function openPortal(){ location.href = serverBase()+"/portal/"; }
 function saveServer(){ var v=$("sv").value.trim(); if(v){ if(!/^https?:\/\//.test(v)){ var isLocal=/^(localhost|127\.|10\.|192\.168\.|172\.)/.test(v)||/^\d+\.\d+\.\d+\.\d+/.test(v); v=(isLocal?"http://":"https://")+v; } localStorage.setItem("ajserver", v.replace(/\/+$/,"")); }
+  try{ var o=($("onl")?$("onl").value.trim():""); if(o){ if(!/^https?:\/\//.test(o)) o="https://"+o; localStorage.setItem("ajonline", o.replace(/\/+$/,"")); } }catch(e){}
   try{ var w=($("waLink")?$("waLink").value.trim():""); localStorage.setItem("ajWaLink", w); }catch(e){}
   try{ localStorage.setItem("ajAdminWa", ($("adminWa")?$("adminWa").value.trim():"")); }catch(e){}
   try{ localStorage.setItem("ajWeb", ($("ajWeb")?$("ajWeb").value.trim():"")); }catch(e){}
@@ -727,7 +739,7 @@ var MODULES = [
   {id:"rep",   t:"Reports",          i:"📈", roles:["admin"], go:function(){ show("vReports"); renderReports(); }},
   {id:"hub",   t:"Share to phones",  i:"📡", roles:["admin"], go:function(){ show("vHub"); renderHub(); }},
   {id:"users", t:"Users",            i:"👥", roles:["admin"], go:function(){ show("vUsers"); renderUsers(); }},
-  {id:"set",   t:"Settings",         i:"⚙", roles:["admin"], go:function(){ $("sv").value=serverBase(); try{$("waLink").value=localStorage.getItem("ajWaLink")||"";}catch(e){} try{$("adminWa").value=adminWaNum();$("ajWeb").value=clinicWeb();}catch(e){} try{$("cloudUrl").value=cloudUrl();$("cloudSecret").value=cloudSecret();$("cloudOn").checked=cloudIsOn();if($("cloudStatus")){var a=localStorage.getItem("ajCloudAt");$("cloudStatus").textContent=a?("Last cloud sync "+new Date(+a).toLocaleString()):"";}}catch(e){} show("vSettings"); }},
+  {id:"set",   t:"Settings",         i:"⚙", roles:["admin"], go:function(){ $("sv").value=serverBase(); try{$("onl").value=onlineBase();}catch(e){} try{$("waLink").value=localStorage.getItem("ajWaLink")||"";}catch(e){} try{$("adminWa").value=adminWaNum();$("ajWeb").value=clinicWeb();}catch(e){} try{$("cloudUrl").value=cloudUrl();$("cloudSecret").value=cloudSecret();$("cloudOn").checked=cloudIsOn();if($("cloudStatus")){var a=localStorage.getItem("ajCloudAt");$("cloudStatus").textContent=a?("Last cloud sync "+new Date(+a).toLocaleString()):"";}}catch(e){} show("vSettings"); }},
   {id:"nq",    t:"Nurse queue",      i:"🩺", roles:["nurse","admin"], go:function(){ show("vNurseQueue"); renderNurseQueue(); }},
   {id:"chat",  t:"Staff chat",       i:"💬", roles:["admin","nurse","doctor","cashier"],go:function(){ show("vChat"); openChat(); }},
   {id:"waadmin",t:"Message admin (WhatsApp)", i:"📲", roles:["admin","nurse","doctor","cashier"], go:waAdmin},
@@ -1484,31 +1496,43 @@ function renderPend(){
   }).join("");
 }
 async function pullMirror(silent){
-  try{
-    var res = await fetch(serverBase()+"/portal/sync/mirror", { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ username:sess.u, password:sess.p }) });
-    if(res.status===401){ if(!silent) toast("Login rejected by the PC. Check your password."); return false; }
-    if(!res.ok){ return false; }
-    var snap = await res.json();
-    setMirror(snap);
-    localStorage.setItem("ajlastpull", snap.server_time || new Date().toISOString());
-    if(snap.user && snap.user.role){ sess.role=snap.user.role; sessionStorage.setItem("ajsess", JSON.stringify(sess)); }
-    return true;
-  }catch(e){ return false; }
+  var targets = syncTargets();
+  for(var i=0;i<targets.length;i++){
+    try{
+      var res = await fetch(targets[i]+"/portal/sync/mirror", { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ username:sess.u, password:sess.p }) });
+      if(res.status===401){ if(!silent) toast("Login rejected. Check your password."); return false; }
+      if(!res.ok){ continue; }   // this target not reachable now, try the next
+      var snap = await res.json();
+      setMirror(snap);
+      localStorage.setItem("ajlastpull", snap.server_time || new Date().toISOString());
+      if(snap.user && snap.user.role){ sess.role=snap.user.role; sessionStorage.setItem("ajsess", JSON.stringify(sess)); }
+      return true;
+    }catch(e){ /* try the next target */ }
+  }
+  return false;
 }
 async function pushPending(silent){
   var pend = pendingItems();
   if(!pend.length) return true;
-  try{
-    var res = await fetch(serverBase()+"/portal/sync/intake", { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ username:sess.u, password:sess.p, items: pend.map(function(x){ return {kind:x.kind, _idem:x._idem, data:x.data}; }) }) });
-    if(res.status===401){ if(!silent) toast("Login rejected by the PC. Check your password."); return false; }
-    if(!res.ok){ if(!silent) toast("PC error ("+res.status+"). Try again."); return false; }
-    var j = await res.json();
-    var done = {}; (j.results||[]).forEach(function(r){ if(r.status==="ok"||r.status==="duplicate") done[r.id]=1; });
-    var q = loadQ(); q.forEach(function(x){ if(done[x._idem]) x.status="sent"; }); saveQ(q);
-    return true;
-  }catch(e){ return false; }
+  var body = JSON.stringify({ username:sess.u, password:sess.p,
+    items: pend.map(function(x){ return {kind:x.kind, _idem:x._idem, data:x.data}; }) });
+  var targets = syncTargets();
+  var reached = false;
+  for(var i=0;i<targets.length;i++){
+    try{
+      var res = await fetch(targets[i]+"/portal/sync/intake", { method:"POST", headers:{"Content-Type":"application/json"}, body: body });
+      if(res.status===401){ if(!silent) toast("Login rejected. Check your password."); return false; }
+      if(!res.ok){ continue; }   // try the next target (PC off? then the online clinic)
+      reached = true;
+      var j = await res.json();
+      var done = {}; (j.results||[]).forEach(function(r){ if(r.status==="ok"||r.status==="duplicate") done[r.id]=1; });
+      var q = loadQ(); q.forEach(function(x){ if(done[x._idem]) x.status="sent"; }); saveQ(q);
+      return true;
+    }catch(e){ /* try the next target */ }
+  }
+  if(!silent && !reached) toast("No clinic PC or internet in reach. It will keep trying.");
+  return false;
 }
 // Automatic, quiet background sync. No buttons, no toasts: it just sends up any
 // waiting work and pulls the latest copy down whenever the PC is in reach.
