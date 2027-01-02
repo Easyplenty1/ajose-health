@@ -508,9 +508,15 @@ function serverBase(){ return (localStorage.getItem("ajserver")||DEFAULT_SERVER)
 // still backs up online from anywhere with internet (no local network needed).
 var DEFAULT_ONLINE = "https://ajose-health.onrender.com";
 function onlineBase(){ return (localStorage.getItem("ajonline")||DEFAULT_ONLINE).replace(/\/+$/,""); }
-// Where to send and pull: the clinic PC first (fast on the same WiFi), then the
-// online clinic. Both run the same app, so either one accepts the data.
-function syncTargets(){ var a=serverBase(), b=onlineBase(), out=[]; if(a) out.push(a); if(b && b!==a) out.push(b); return out; }
+// A clinic PC found on this local network by the app itself (no address typed).
+function lanServer(){ try{ return (window.AJOSE&&AJOSE.getLanServer)?(AJOSE.getLanServer()||"").replace(/\/+$/,""):""; }catch(e){ return ""; } }
+// Where to send and pull, in order: a PC found on the local network (no typing),
+// then the PC address set in Settings, then the online clinic. Any one accepts it.
+function syncTargets(){ var lan=lanServer(), a=serverBase(), b=onlineBase(), out=[];
+  if(lan) out.push(lan);
+  if(a && a!==lan) out.push(a);
+  if(b && b!==a && b!==lan) out.push(b);
+  return out; }
 function openPortal(){ location.href = serverBase()+"/portal/"; }
 function saveServer(){ var v=$("sv").value.trim(); if(v){ if(!/^https?:\/\//.test(v)){ var isLocal=/^(localhost|127\.|10\.|192\.168\.|172\.)/.test(v)||/^\d+\.\d+\.\d+\.\d+/.test(v); v=(isLocal?"http://":"https://")+v; } localStorage.setItem("ajserver", v.replace(/\/+$/,"")); }
   try{ var o=($("onl")?$("onl").value.trim():""); if(o){ if(!/^https?:\/\//.test(o)) o="https://"+o; localStorage.setItem("ajonline", o.replace(/\/+$/,"")); } }catch(e){}

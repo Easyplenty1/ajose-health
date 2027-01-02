@@ -560,6 +560,13 @@ if __name__ == "__main__":
     # production server (waitress) which is steadier for all-day running; fall
     # back to the built-in server if waitress is not available.
     _app = create_app()
+    # Find and connect to other AJOSE computers on the same local network, and
+    # let phones find this PC, with no address typed anywhere.
+    try:
+        from portal.lan import start_lan
+        start_lan(_app, PORT)
+    except Exception as _e:
+        print("Local-network auto-connect note:", _e)
     try:
         from waitress import serve as _waitress_serve
         _waitress_serve(_app, host="0.0.0.0", port=PORT, threads=8)

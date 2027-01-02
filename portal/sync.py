@@ -361,3 +361,42 @@ def status():
     return jsonify(ok=True,
                    read_only=bool(current_app.config.get("PORTAL_READONLY")),
                    last_sync=last), 200
+
+
+@bp.route("/lan-pull", methods=["POST"])
+def lan_pull():
+    """Hand this PC's full copy to another AJOSE computer on the same local
+    network (they merge it, newest wins). Guarded by the shared secret so only
+    AJOSE apps that know it can read."""
+    from .cloud import get_cloud_config, build_tables
+    # Local network only. Never serve this on the internet-facing online clinic,
+    # and only to callers on a private network, so clinic data is not exposed.
+    uri = str(current_app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+    if uri.startswith("postgresql"):
+        return jsonify(ok=False, error="not available online"), 403
+    ra = (request.remote_addr or "")
+    private = (ra.startswith("10.") or ra.startswith("192.168.") or ra.startswith("127.")
+               or ra in ("", "::1") or ra.startswith("::ffff:10.")
+               or ra.startswith("::ffff:192.168.") or ra.startswith("::ffff:127.")
+               or any(ra.startswith("172.%d." % n) for n in range(16, 32))
+               or any(ra.startswith("::ffff:172.%d." % n) for n in range(16, 32)))
+    if not private:
+        return jsonify(ok=False, error="local network only"), 403
+    body = request.get_json(silent=True) or {}
+    want = str(get_cloud_config().get("secret") or "")
+    if want and str(body.get("secret") or "") != want:
+        return jsonify(ok=False, error="bad secret"), 403
+    return jsonify(ok=True, tables=build_tables()), 200
+
+
+@bp.route("/lan-peers")
+def lan_peers():
+    """The AJOSE computers this one can currently see on the local network."""
+    try:
+        from .lan import PEERS, PEER_FRESH
+        now = __import__("time").time()
+        peers = [{"name": p.get("name", ""), "url": p.get("url", "")}
+                 for p in PEERS.values() if now - p.get("ts", 0) < PEER_FRESH]
+    except Exception:
+        peers = []
+    return jsonify(ok=True, peers=peers), 200
